@@ -14,8 +14,6 @@ export const ROUTES = {
   MENYUSUN: 'Menyusun',
   DETAIL_ITINERARY: 'DetailItinerary',
   USULAN_PENGGANTI: 'UsulanPengganti',
-  KONTEKS_HARI: 'KonteksHari',
-  RENCANA_AJAIB: 'RencanaAjaib',
   ADMIN_TAMBAH_TEMPAT: 'AdminTambahTempat',
   TENTANG: 'Tentang',
 };

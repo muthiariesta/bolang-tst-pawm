@@ -1,6 +1,6 @@
 // Semua panggilan server lewat file ini. Tidak ada URL API di file screen.
-//   EXPO_PUBLIC_API_URL          → microservice Jelajah Rute (STB), mis. https://bolang.stei.fun/api
-//   EXPO_PUBLIC_ORCHESTRATOR_URL → layanan integrasi Orkestrasi Rencana (kisah, acara, kuliner, Rencana Ajaib)
+//   EXPO_PUBLIC_API_URL          → microservice Jelajah Rute (STB), mis. https://bertigasamatitut.stei.fun/api
+//   EXPO_PUBLIC_ORCHESTRATOR_URL → layanan integrasi Orkestrasi Rencana (kisah, acara, kuliner)
 //   EXPO_PUBLIC_USE_DUMMY=true   → pakai data dummy (src/services/mockApi.js), tanpa server
 import { ApiError, friendlyMessage } from './errors';
 import * as mock from './mockApi';
@@ -61,7 +61,9 @@ async function request(path, options = {}) {
   }
   if (!res.ok) {
     // Jelajah Rute: { error, message }. Kisah & Kalender Budaya: { detail }.
-    const code = data?.error || null;
+    // 502/503/504/530 tanpa kode galat backend = server/tunnel mati (halaman Cloudflare).
+    const serverDown = [502, 503, 504, 530].includes(res.status) && typeof data?.error !== 'string';
+    const code = serverDown ? 'SERVER_DOWN' : data?.error || null;
     const fallback = data?.message || data?.detail || `Server error (${res.status})`;
     throw new ApiError(friendlyMessage(code, fallback), { status: res.status, code, details: data });
   }
@@ -137,6 +139,11 @@ export function updateItinerary(token, id, patch) {
     : request(`/itineraries/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: patch });
 }
 
+// Catatan: endpoint DELETE belum tercantum di README backend; perlu ditambahkan di backend (balas 204).
+export function deleteItinerary(token, id) {
+  return USE_DUMMY ? mock.deleteItinerary(token, id) : request(`/itineraries/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+}
+
 export function shareItinerary(token, id) {
   return USE_DUMMY ? mock.shareItinerary(token, id) : request(`/itineraries/${encodeURIComponent(id)}/share`, { method: 'POST', token });
 }
@@ -149,8 +156,15 @@ export async function getTemplates(params = {}) {
 
 // ---- Rute & cuaca publik -----------------------------------------------------
 export function getWeather(lat, lon, date, endDate) {
-  if (USE_DUMMY) return mock.getWeather(lat, lon, date);
+  if (USE_DUMMY) return mock.getWeather(lat, lon, date, endDate);
   return request('/weather', { query: { lat, lon, date, end_date: endDate } });
+}
+
+// Prakiraan harian beberapa hari sekaligus → [{ date, temp_min, temp_max, precipitation_probability, ... }]
+export async function getForecast(lat, lon, from, to) {
+  const res = await getWeather(lat, lon, from, to);
+  if (Array.isArray(res?.days)) return res.days;
+  return res ? [res] : [];
 }
 
 export function estimateRoute(from, to, mode = 'driving') {
@@ -168,9 +182,10 @@ export async function getStories(regionCodes = []) {
   return listOf(await orchestrator('/context/stories', { query: { region_codes: regionCodes } }));
 }
 
-export async function getEvents(regionCode, from, to) {
-  if (USE_DUMMY) return mock.getEvents(regionCode, from, to);
-  return listOf(await orchestrator('/context/events', { query: { region_code: regionCode, from, to } }));
+// regionCode kosong = seluruh Bandung Raya; placeId opsional untuk acara di satu tempat.
+export async function getEvents(regionCode, from, to, placeId) {
+  if (USE_DUMMY) return mock.getEvents(regionCode, from, to, placeId);
+  return listOf(await orchestrator('/context/events', { query: { region_code: regionCode, from, to, place_id: placeId } }));
 }
 
 export async function getNearbyFood(lat, lon, radiusM = 3000) {
@@ -178,8 +193,3 @@ export async function getNearbyFood(lat, lon, radiusM = 3000) {
   return listOf(await orchestrator('/context/food', { query: { lat, lon, radius_m: radiusM } }));
 }
 
-// Teks bebas → { days, area, interests, start_label, place_ids }
-export function parsePlan(text) {
-  if (USE_DUMMY) return mock.parsePlan(text);
-  return orchestrator('/context/plan-parse', { method: 'POST', body: { text } });
-}

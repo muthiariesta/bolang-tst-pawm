@@ -1,6 +1,7 @@
 // Logika murni untuk data itinerary dari API (POST/GET /itineraries).
 // Bentuk data mengikuti README backend:
 // { id, status, start_date, days, needs_refresh, day_plans: [{ date, weather, stops, legs, warnings }], unscheduled }
+import { haversineKm } from './geo';
 
 export const REASON_LABELS = {
   CLOSED_ON_DAY: 'Tutup pada hari kunjungan',
@@ -96,4 +97,51 @@ export function firstStopCategory(itinerary) {
 
 export function totalDistanceM(dayPlan) {
   return (dayPlan?.legs || []).reduce((sum, l) => sum + (Number(l.distance_m) || 0), 0);
+}
+
+// ---- perkiraan isi jadwal (layar Buat Itinerary) -----------------------------
+// Sama dengan fallback backend: jarak garis lurus × 1,3; mobil/motor 30 km/jam, jalan kaki 4,5 km/jam.
+export const ROAD_FACTOR = 1.3;
+export const TRAVEL_SPEED_KMH = { driving: 30, walking: 4.5 };
+export const DEFAULT_VISIT_MIN = 60;
+
+export function travelMinutes(a, b, mode = 'driving') {
+  const km = (haversineKm(a, b) || 0) * ROAD_FACTOR;
+  return (km / (TRAVEL_SPEED_KMH[mode] || TRAVEL_SPEED_KMH.driving)) * 60;
+}
+
+// Perkiraan total menit (kunjungan + perjalanan) bila tempat dikunjungi berurutan dari yang terdekat.
+// Tempat tanpa koordinat tetap dihitung waktu kunjungannya.
+export function estimatePlan(places = [], start, mode = 'driving') {
+  const visitMin = places.reduce((sum, p) => sum + (Number(p.default_visit_min) || DEFAULT_VISIT_MIN), 0);
+  let travelMin = 0;
+  if (start && start.lat != null) {
+    let current = start;
+    const left = places.filter((p) => p.lat != null && p.lon != null);
+    while (left.length) {
+      let best = 0;
+      left.forEach((p, i) => {
+        if (haversineKm(current, p) < haversineKm(current, left[best])) best = i;
+      });
+      travelMin += travelMinutes(current, left[best], mode);
+      [current] = left.splice(best, 1);
+    }
+  }
+  return { visitMin: Math.round(visitMin), travelMin: Math.round(travelMin), totalMin: Math.round(visitMin + travelMin) };
+}
+
+// Bandingkan perkiraan dengan kapasitas (hari × batas jam).
+// 'kurang' = tempat belum cukup mengisi batas jam · 'lebih' = sebagian akan tidak terjadwal · 'pas'.
+export function fillStatus({ totalMin = 0, days = 1, maxHours = 6, toleranceMin = 30 }) {
+  const capacityMin = days * maxHours * 60;
+  const perDayMin = days ? totalMin / days : totalMin;
+  let status = 'pas';
+  if (totalMin < capacityMin - toleranceMin * days) status = 'kurang';
+  else if (totalMin > capacityMin + toleranceMin * days) status = 'lebih';
+  return { status, capacityMin, perDayMin: Math.round(perDayMin), shortMin: Math.max(0, Math.round(capacityMin - totalMin)), overMin: Math.max(0, Math.round(totalMin - capacityMin)) };
+}
+
+// Label moda di kartu ringkasan. Backend hanya menyimpan driving/walking, jadi motor & mobil digabung.
+export function travelModeLabel(itinerary) {
+  return itinerary?.travel_mode === 'walking' ? 'Jalan kaki' : 'Motor/mobil';
 }

@@ -18,8 +18,8 @@ export const TRAVEL_MODES = [
 // Aturan bisnis (sama dengan README backend & PRD)
 export const RULES = {
   maxDays: 7,
-  defaultMaxHours: 10,
-  minMaxHours: 6,
+  defaultMaxHours: 6,
+  minMaxHours: 3, // batas jam per hari paling sedikit 3 jam
   maxMaxHours: 12,
   rainThreshold: 70, // % → RAIN_RISK
   forecastDays: 15, // /weather: hari ini s.d. 15 hari ke depan
@@ -45,5 +45,5 @@ export const APP_INFO = {
     { name: 'Muthia Ariesta Anggraeni', nim: '18224045', role: 'Backend & Bisnis (TST)' },
     { name: 'Benedicta Sherin Chyntia Putri', nim: '18224065', role: 'Mobile Developer (PWAM)' },
   ],
-  apiDocs: 'https://bolang.stei.fun/api/docs',
+  apiDocs: 'https://bertigasamatitut.stei.fun/api/docs',
 };

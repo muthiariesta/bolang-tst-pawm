@@ -1,38 +1,44 @@
-import { useEffect, useMemo } from 'react';
-import { View, Alert, StyleSheet } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, Alert, Modal, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
+import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import CategoryChips from '../components/CategoryChips';
-import CustomInput from '../components/CustomInput';
+import DashedButton from '../components/DashedButton';
 import DateStrip from '../components/DateStrip';
+import FieldTile from '../components/FieldTile';
+import FillMeter from '../components/FillMeter';
 import HeaderBar from '../components/HeaderBar';
-import IconButton from '../components/IconButton';
-import InfoNote from '../components/InfoNote';
+import HeroCard from '../components/HeroCard';
+import PlaceSearchInput from '../components/PlaceSearchInput';
 import Screen from '../components/Screen';
 import SectionHeader from '../components/SectionHeader';
-import Segmented from '../components/Segmented';
 import SelectedPlaceRow from '../components/SelectedPlaceRow';
 import Stepper from '../components/Stepper';
 import useApi from '../hooks/useApi';
 import useForm from '../hooks/useForm';
-import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { getPlaces } from '../services/ApiService';
 import { RULES, START_POINTS, TRAVEL_MODES } from '../data/constants';
-import { addDays, toISODate } from '../utils/format';
+import { addDays, formatDateWithYear, toISODate } from '../utils/format';
 import { validateItinerary } from '../utils/validators';
+import { estimatePlan, fillStatus } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
 
-// Figma 04 · Buat Itinerary — US-02
+// Figma 20 · Buat Itinerary — Timeline (US-02)
+// Kartu sambutan, kotak Titik awal / Tanggal / Durasi (ketuk → lembar bawah), chip moda,
+// timeline tempat terpilih + tombol tambah dari Katalog Tempat.
+// Titik awal dicari lewat PlaceSearchInput (saran lokal + OpenStreetMap Nominatim).
+// Durasi berisi jumlah hari & batas jam per hari (min. 3 jam); FillMeter memastikan tempat cukup mengisi batas itu.
 export default function BuatItineraryScreen({ navigation, route }) {
   const prefill = route.params?.prefill;
   const plan = usePlan();
-  const { isLoggedIn } = useAuth();
-  const { isWide } = useResponsive();
+  const { isLoggedIn, user } = useAuth();
   const today = toISODate();
+  const [sheet, setSheet] = useState(null); // 'start' | 'date' | 'duration' | null
 
-  // Dari template / Rencana Ajaib: isi ulang pilihan tempat
+  // Dari template: isi ulang pilihan tempat
   useEffect(() => {
     if (prefill?.place_ids?.length) plan.replace(prefill.place_ids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -42,14 +48,34 @@ export default function BuatItineraryScreen({ navigation, route }) {
   const byId = useMemo(() => Object.fromEntries((catalog?.items || []).map((p) => [p.id, p])), [catalog]);
   const selected = plan.selectedIds.map((id) => byId[id] || plan.placesById[id] || { id, name: id });
 
-  const initialDays = prefill?.days || Math.min(RULES.maxDays, Math.max(1, Math.ceil(plan.selectedIds.length / 4)));
-  const { values, errors, handleChange, setValue, handleSubmit, setErrors } = useForm(
-    { title: prefill?.title || '', startKey: START_POINTS[0].key, startDate: addDays(today, 1), days: initialDays, mode: 'motor', maxHours: RULES.defaultMaxHours },
+  // Saran titik awal: titik populer + tempat di Katalog Tempat (tanpa internet tambahan)
+  const startOptions = useMemo(
+    () => [
+      ...START_POINTS.map((s) => ({ ...s, subtitle: 'Titik populer', source: 'local' })),
+      ...(catalog?.items || []).map((p) => ({ key: `place-${p.id}`, label: p.name, subtitle: p.region_name || 'Katalog Tempat', lat: p.lat, lon: p.lon, source: 'catalog' })),
+    ],
+    [catalog],
+  );
+
+  const initialDays = prefill?.days || 1;
+  const { values, errors, setValue, handleSubmit, setErrors } = useForm(
+    { title: prefill?.title || '', startPoint: START_POINTS[0], startDate: addDays(today, 1), days: initialDays, mode: 'motor', maxHours: RULES.defaultMaxHours },
     (v) => {
-      const sp = START_POINTS.find((s) => s.key === v.startKey);
-      return validateItinerary({ placeIds: plan.selectedIds, startPoint: sp, startDate: v.startDate, days: v.days, today });
+      const fillNow = fillStatus({ totalMin: estimatePlan(selected, v.startPoint, TRAVEL_MODES.find((m) => m.key === v.mode)?.api).totalMin, days: v.days, maxHours: v.maxHours });
+      return validateItinerary({ placeIds: plan.selectedIds, startPoint: v.startPoint, startDate: v.startDate, days: v.days, today, maxHours: v.maxHours, fill: fillNow });
     },
   );
+
+  // Perkiraan isi jadwal, diperbarui setiap tempat / titik awal / hari / jam / moda berubah
+  const travelMode = TRAVEL_MODES.find((m) => m.key === values.mode)?.api || 'driving';
+  const estimate = useMemo(() => estimatePlan(selected, values.startPoint, travelMode), [selected, values.startPoint, travelMode]);
+  const fill = fillStatus({ totalMin: estimate.totalMin, days: values.days, maxHours: values.maxHours });
+
+  // Galat batas jam hilang begitu tempat sudah cukup
+  useEffect(() => {
+    if (errors.maxHours && fill.status !== 'kurang') setErrors((e) => ({ ...e, maxHours: undefined }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill.status]);
 
   const submit = (v) => {
     if (!isLoggedIn) {
@@ -59,7 +85,7 @@ export default function BuatItineraryScreen({ navigation, route }) {
       ]);
       return;
     }
-    const sp = START_POINTS.find((s) => s.key === v.startKey);
+    const sp = v.startPoint;
     const mode = TRAVEL_MODES.find((m) => m.key === v.mode);
     const payload = {
       ...(v.title.trim() ? { title: v.title.trim() } : {}),
@@ -74,80 +100,108 @@ export default function BuatItineraryScreen({ navigation, route }) {
   };
 
   const goCatalog = () => navigation.navigate(ROUTES.MAIN, { screen: ROUTES.JELAJAHI });
+  const firstName = String(user?.name || '').trim().split(/\s+/)[0];
 
   return (
-    <Screen
-      keyboard
-      header={
-        <HeaderBar
-          title="Buat Itinerary"
-          onBack={() => navigation.goBack()}
-          right={<IconButton name="sparkles-outline" tone="accent" onPress={() => navigation.navigate(ROUTES.RENCANA_AJAIB)} accessibilityLabel="Rencana Ajaib" />}
+    <View style={styles.root}>
+      <Screen
+        keyboard
+        gap={14}
+        header={<HeaderBar title="Buat Itinerary" onBack={() => navigation.goBack()} />}
+        footer={<Button title="Susun rencana" onPress={handleSubmit(submit)} testID="btn-susun" />}
+      >
+        <HeroCard
+          place={selected[0] || { category: 'tebing' }}
+          eyebrow={prefill?.title ? `Dari template · ${prefill.title}` : 'Rencana baru'}
+          title={firstName ? `Mau ke mana, ${firstName}?` : 'Mau ke mana?'}
+          subtitle="Pilih tempat, kami susun urutan dan jamnya"
+          height={104}
         />
-      }
-      footer={<Button title="Susun rencana" icon="git-network-outline" onPress={handleSubmit(submit)} testID="btn-susun" />}
-    >
-      <SectionHeader title="Tempat terpilih" count={selected.length} actionLabel="Tambah" onAction={goCatalog} />
-      {selected.length ? (
-        <View style={styles.list}>
-          {selected.map((p, i) => (
-            <SelectedPlaceRow key={p.id} place={p} index={i} onRemove={() => plan.remove(p.id)} />
-          ))}
+
+        <FieldTile icon="location-outline" label="Titik awal" value={values.startPoint?.label} placeholder="Cari titik awal" onPress={() => setSheet('start')} error={errors.startPoint} testID="field-start" />
+
+        <View style={styles.row}>
+          <FieldTile style={styles.flex} icon="calendar-outline" label="Tanggal" value={formatDateWithYear(values.startDate).replace(/^\w+, /, '')} onPress={() => setSheet('date')} error={errors.startDate} testID="field-date" />
+          <FieldTile
+            style={styles.flex}
+            icon="time-outline"
+            label="Durasi"
+            value={`${values.days} hari · ${values.maxHours} jam`}
+            onPress={() => setSheet('duration')}
+            error={errors.days}
+            active={Boolean(errors.maxHours)}
+            testID="field-duration"
+          />
         </View>
-      ) : (
-        <InfoNote tone="green" icon="add-circle-outline" action={<Button title="Pilih dari Katalog Tempat" size="sm" variant="outline" onPress={goCatalog} />}>
-          Belum ada tempat. Pilih tempat dari Katalog Tempat lewat tombol + di setiap kartu.
-        </InfoNote>
-      )}
-      {errors.places ? (
-        <AppText variant="caption" color="danger">
-          {errors.places}
-        </AppText>
-      ) : null}
 
-      <CustomInput label="Nama rencana (opsional)" placeholder="mis. Alam & Budaya Lembang" value={values.title} onChangeText={handleChange('title')} maxLength={60} />
+        <CategoryChips wrap items={TRAVEL_MODES.map((m) => ({ key: m.key, label: m.label }))} selected={values.mode} onSelect={(m) => setValue('mode', m)} />
 
-      <View style={styles.field}>
-        <AppText variant="label" color="textSecondary">
-          Titik awal
-        </AppText>
-        <CategoryChips wrap items={START_POINTS.map((s) => ({ key: s.key, label: s.label, icon: 'navigate-outline' }))} selected={values.startKey} onSelect={(k) => setValue('startKey', k)} />
-        {errors.startPoint ? (
+        <SectionHeader title="Tempat terpilih" meta={`${selected.length} tempat`} />
+        {selected.length ? (
+          <View>
+            {selected.map((p, i) => (
+              <SelectedPlaceRow key={p.id} place={p} index={i} isLast={i === selected.length - 1} onRemove={() => plan.remove(p.id)} />
+            ))}
+          </View>
+        ) : (
+          <AppText variant="bodySm" color="textSecondary">
+            Belum ada tempat. Ketuk hati di kartu Jelajahi atau tombol di bawah.
+          </AppText>
+        )}
+        <DashedButton title="Tambah dari Katalog Tempat" onPress={goCatalog} testID="btn-add-catalog" />
+        {errors.places ? (
           <AppText variant="caption" color="danger">
-            {errors.startPoint}
+            {errors.places}
           </AppText>
         ) : null}
-      </View>
 
-      <DateStrip label="Tanggal mulai" value={values.startDate} onChange={(d) => setValue('startDate', d)} from={today} days={RULES.forecastDays + 1} error={errors.startDate} />
+        {selected.length ? <FillMeter perDayMin={fill.perDayMin} maxHours={values.maxHours} status={fill.status} /> : null}
+        {errors.maxHours ? (
+          <AppText variant="caption" color="danger">
+            {errors.maxHours}
+          </AppText>
+        ) : null}
+      </Screen>
 
-      <View style={[styles.steppers, isWide ? styles.row : null]}>
-        <View style={styles.flex}>
-          <Stepper label="Jumlah hari" value={values.days} min={1} max={RULES.maxDays} onChange={(n) => setValue('days', n)} format={(n) => `${n} hari`} error={errors.days} />
-        </View>
-        <View style={styles.flex}>
-          <Stepper label="Batas jam per hari" value={values.maxHours} min={RULES.minMaxHours} max={RULES.maxMaxHours} onChange={(n) => setValue('maxHours', n)} format={(n) => `${n} jam`} />
-        </View>
-      </View>
-
-      <View style={styles.field}>
-        <AppText variant="label" color="textSecondary">
-          Mode perjalanan
-        </AppText>
-        <Segmented options={TRAVEL_MODES} value={values.mode} onChange={(m) => setValue('mode', m)} />
-      </View>
-
-      <InfoNote tone="green" icon="information-circle-outline">
-        Urutan dimulai dari tempat terdekat dengan titik awal, waktu tiba selalu di dalam jam buka, dan tempat yang tidak muat akan masuk daftar tidak terjadwal beserta alasannya.
-      </InfoNote>
-    </Screen>
+      <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+        <BottomSheet onClose={() => setSheet(null)}>
+          {sheet === 'start' ? (
+            <>
+              <AppText variant="h3">Titik awal</AppText>
+              <PlaceSearchInput
+                label="Cari lokasi"
+                value={values.startPoint}
+                onChange={(p) => {
+                  setValue('startPoint', p);
+                  if (p) setSheet(null);
+                }}
+                localOptions={startOptions}
+                error={errors.startPoint}
+              />
+            </>
+          ) : sheet === 'date' ? (
+            <>
+              <AppText variant="h3">Tanggal mulai</AppText>
+              <DateStrip label="Pilih tanggal (prakiraan cuaca tersedia 15 hari)" value={values.startDate} onChange={(d) => setValue('startDate', d)} from={today} days={RULES.forecastDays + 1} error={errors.startDate} />
+              <Button title="Selesai" onPress={() => setSheet(null)} />
+            </>
+          ) : sheet === 'duration' ? (
+            <>
+              <AppText variant="h3">Durasi</AppText>
+              <Stepper label="Jumlah hari" value={values.days} min={1} max={RULES.maxDays} onChange={(n) => setValue('days', n)} format={(n) => `${n} hari`} error={errors.days} />
+              <Stepper label={`Batas jam per hari (min. ${RULES.minMaxHours} jam)`} value={values.maxHours} min={RULES.minMaxHours} max={RULES.maxMaxHours} onChange={(n) => setValue('maxHours', n)} format={(n) => `${n} jam`} />
+              {selected.length ? <FillMeter perDayMin={fill.perDayMin} maxHours={values.maxHours} status={fill.status} /> : null}
+              <Button title="Selesai" onPress={() => setSheet(null)} />
+            </>
+          ) : null}
+        </BottomSheet>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
-  field: { gap: 8 },
-  steppers: { gap: 16 },
-  row: { flexDirection: 'row' },
+  root: { flex: 1 },
+  row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   flex: { flex: 1 },
 });

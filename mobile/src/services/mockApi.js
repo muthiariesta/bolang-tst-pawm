@@ -6,7 +6,6 @@ import { RULES } from '../data/constants';
 import { addDays, toISODate, diffDays } from '../utils/format';
 import { getHoursForDate, toMinutes } from '../utils/openingHours';
 import { haversineKm } from '../utils/geo';
-import { parseFreeText } from '../utils/ajaib';
 import { ApiError, friendlyMessage } from './errors';
 
 const DELAY = 450;
@@ -275,6 +274,15 @@ export async function updateItinerary(token, id, patch) {
   return next;
 }
 
+export async function deleteItinerary(token, id) {
+  await wait(500);
+  userFromToken(token);
+  const idx = store.itineraries.findIndex((i) => i.id === id);
+  if (idx < 0) fail(404, 'NOT_FOUND');
+  store.itineraries.splice(idx, 1);
+  return null;
+}
+
 export async function shareItinerary(token, id) {
   await wait(600);
   userFromToken(token);
@@ -302,9 +310,13 @@ export async function getTemplates(params = {}) {
   return items;
 }
 
-export async function getWeather(lat, lon, date) {
+// Sama dengan backend: dengan endDate hasilnya { days: [...] }
+export async function getWeather(lat, lon, date, endDate) {
   await wait(200);
-  return { lat, lon, ...weatherFor(date) };
+  if (!endDate) return { lat, lon, date, ...weatherFor(date) };
+  const days = [];
+  for (let d = date; d <= endDate && days.length < 16; d = addDays(d, 1)) days.push({ lat, lon, date: d, ...weatherFor(d) });
+  return { days };
 }
 
 export async function estimateRoute(from, to, mode = 'driving') {
@@ -319,10 +331,13 @@ export async function getStories(regionCodes = []) {
   return DUMMY_STORIES.filter((s) => prefixes.some((p) => s.region_code.startsWith(p.slice(0, 5))));
 }
 
-export async function getEvents(regionCode, from, to) {
+// regionCode kosong = seluruh Bandung Raya. placeId mengutamakan acara di tempat itu.
+export async function getEvents(regionCode, from, to, placeId) {
   await wait(700);
   const prefix = String(regionCode || '').slice(0, 5);
-  return DUMMY_EVENTS.filter((e) => e.region_code.startsWith(prefix) && (!from || e.date >= from) && (!to || e.date <= to));
+  return DUMMY_EVENTS.filter(
+    (e) => (placeId ? e.place_id === placeId || e.region_code.startsWith(prefix) : e.region_code.startsWith(prefix)) && (!from || e.date >= from) && (!to || e.date <= to),
+  ).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function getNearbyFood(lat, lon) {
@@ -332,7 +347,3 @@ export async function getNearbyFood(lat, lon) {
     .slice(0, 3);
 }
 
-export async function parsePlan(text) {
-  await wait(1200);
-  return parseFreeText(text, store.places);
-}

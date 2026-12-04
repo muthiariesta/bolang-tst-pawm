@@ -1,6 +1,7 @@
 // Data contoh dengan struktur SAMA seperti respons API Jelajah Rute (lihat README backend).
 // Dipakai saat EXPO_PUBLIC_USE_DUMMY=true dan di unit test.
 import { buildOpeningHours } from '../utils/openingHours';
+import { addDays, toISODate } from '../utils/format';
 
 const everyday = (open, close) => buildOpeningHours({ open, close });
 const closedOn = (open, close, closedDays) => buildOpeningHours({ open, close, closedDays });
@@ -117,10 +118,16 @@ export const DUMMY_STORIES = [
   { id: 's4', region_code: '32.04', title: 'Batu Cinta Situ Patenggang', summary: 'Kisah Ki Santang dan Dewi Rengganis yang saling mencari.' },
 ];
 
+// Tanggal acara dibuat relatif terhadap hari ini agar pengumuman selalu terlihat saat demo.
+// place_id opsional: acara yang berlangsung di tempat tertentu dari Katalog Tempat.
+const inDays = (n) => addDays(toISODate(), n);
 export const DUMMY_EVENTS = [
-  { id: 'e1', region_code: '32.17', title: 'Festival Seni Lembang', date: '2026-11-29', summary: 'Pertunjukan angklung dan karinding di alun-alun Lembang.' },
-  { id: 'e2', region_code: '32.73', title: 'Pasar Seni Braga', date: '2026-11-30', summary: 'Pameran seni rupa jalanan di Jalan Braga.' },
-  { id: 'e3', region_code: '32.04', title: 'Ngaruat Situ', date: '2026-12-06', summary: 'Upacara adat syukuran di tepi Situ Patenggang.' },
+  { id: 'e1', region_code: '32.73', place_id: 'gedung-sate', title: 'Gelar Budaya Sunda di Gedung Sate', date: inDays(0), time: '19:00', summary: 'Pentas degung, jaipongan, dan wayang golek di halaman Gedung Sate.' },
+  { id: 'e2', region_code: '32.17', place_id: 'tangkuban-parahu', title: 'Festival Seni Lembang', date: inDays(2), time: '09:00', summary: 'Pertunjukan angklung dan karinding di alun-alun Lembang.' },
+  { id: 'e3', region_code: '32.73', place_id: 'museum-kaa', title: 'Malam Museum KAA', date: inDays(4), time: '18:30', summary: 'Tur malam berpemandu dan pemutaran film dokumenter Konferensi Asia Afrika.' },
+  { id: 'e4', region_code: '32.04', place_id: 'situ-patenggang', title: 'Ngaruat Situ', date: inDays(7), time: '08:00', summary: 'Upacara adat syukuran di tepi Situ Patenggang.' },
+  { id: 'e5', region_code: '32.73', title: 'Pasar Seni Braga', date: inDays(9), time: '10:00', summary: 'Pameran seni rupa jalanan di Jalan Braga.' },
+  { id: 'e6', region_code: '32.17', place_id: 'observatorium-bosscha', title: 'Malam Peneropongan Publik', date: inDays(12), time: '18:00', summary: 'Peneropongan bintang terbuka untuk umum, kuota terbatas.' },
 ];
 
 export const DUMMY_FOOD = [

@@ -111,3 +111,37 @@ export function initials(name = '') {
 export function pluralTempat(n) {
   return `${n} tempat`;
 }
+
+// 'Nov'
+export function monthShort(iso) {
+  return BULAN_PENDEK[parseISO(iso).m - 1];
+}
+
+// 'Hari ini' · 'Besok' · 'Sab, 29 Nov'
+export function relativeDayLabel(iso, today = toISODate()) {
+  const diff = diffDays(today, iso);
+  if (diff === 0) return 'Hari ini';
+  if (diff === 1) return 'Besok';
+  return `${dayNameShort(iso)}, ${formatDateShort(iso)}`;
+}
+
+// Rentang tanggal itinerary: '29–30 November 2026' · short: '29–30 Nov 2026' · beda bulan: '30 Nov – 1 Des 2026'
+export function formatDateRange(startIso, days = 1, { short = false } = {}) {
+  if (!startIso) return '';
+  const a = parseISO(startIso);
+  const b = parseISO(addDays(startIso, Math.max(1, days) - 1));
+  const month = (m) => (short ? BULAN_PENDEK : BULAN)[m - 1];
+  if (days <= 1) return `${a.d} ${month(a.m)} ${a.y}`;
+  if (a.y === b.y && a.m === b.m) return `${a.d}–${b.d} ${month(a.m)} ${a.y}`;
+  if (a.y === b.y) return `${a.d} ${BULAN_PENDEK[a.m - 1]} – ${b.d} ${BULAN_PENDEK[b.m - 1]} ${a.y}`;
+  return `${a.d} ${BULAN_PENDEK[a.m - 1]} ${a.y} – ${b.d} ${BULAN_PENDEK[b.m - 1]} ${b.y}`;
+}
+
+// 'Berangkat hari ini' · 'Berangkat besok' · 'Berangkat 6 hari lagi' · null bila sudah lewat
+export function departureLabel(startIso, today = toISODate()) {
+  const n = diffDays(today, startIso);
+  if (n < 0) return null;
+  if (n === 0) return 'Berangkat hari ini';
+  if (n === 1) return 'Berangkat besok';
+  return `Berangkat ${n} hari lagi`;
+}

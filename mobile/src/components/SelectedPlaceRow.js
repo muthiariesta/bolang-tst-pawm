@@ -2,28 +2,41 @@ import { View, StyleSheet } from 'react-native';
 import AppText from './AppText';
 import IconButton from './IconButton';
 import PlaceImage from './PlaceImage';
-import CategoryBadge from './CategoryBadge';
 import { COLORS } from '../theme/colors';
-import { RADIUS } from '../theme/spacing';
+import { getCategory } from '../data/categories';
+import { summarizeHours } from '../utils/openingHours';
 
-// Baris tempat terpilih di layar Buat Itinerary, dengan tombol hapus.
-export default function SelectedPlaceRow({ place, index, onRemove }) {
+// Baris "Tempat terpilih" versi timeline di Buat Itinerary: titik + garis, foto, nama,
+// "kategori · jam buka", dan tombol × untuk menghapus.
+export default function SelectedPlaceRow({ place, index, isLast = false, onRemove }) {
+  const meta = [place.category ? getCategory(place.category).label : null, place.opening_hours ? summarizeHours(place.opening_hours) : null].filter(Boolean).join(' · ');
   return (
     <View style={styles.row}>
-      <PlaceImage place={place} style={styles.thumb} radius={10} />
+      <View style={styles.rail}>
+        <View style={styles.dot} />
+        {!isLast ? <View style={styles.line} /> : null}
+      </View>
+      <PlaceImage place={place} style={styles.photo} radius={14} />
       <View style={styles.body}>
         <AppText variant="title" numberOfLines={1}>
           {place.name || place.id}
         </AppText>
-        {place.category ? <CategoryBadge category={place.category} /> : null}
+        {meta ? (
+          <AppText variant="bodySm" color="textSecondary" numberOfLines={1}>
+            {meta}
+          </AppText>
+        ) : null}
       </View>
-      <IconButton name="close" tone="soft" size={34} iconSize={16} onPress={onRemove} accessibilityLabel={`Hapus ${place.name || place.id}`} testID={`remove-${index}`} />
+      <IconButton name="close" tone="clear" color="muted" size={36} iconSize={18} onPress={onRemove} accessibilityLabel={`Hapus ${place.name || place.id}`} testID={`remove-${index}`} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: COLORS.card },
-  thumb: { width: 40, height: 40, borderRadius: RADIUS.sm },
-  body: { flex: 1, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 78 },
+  rail: { width: 14, alignItems: 'center', alignSelf: 'stretch', paddingTop: 21 },
+  dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: COLORS.primary, borderWidth: 2, borderColor: COLORS.card },
+  line: { flex: 1, width: 2, marginTop: 4, borderRadius: 1, backgroundColor: COLORS.primaryLight },
+  photo: { width: 56, height: 56 },
+  body: { flex: 1, gap: 3, paddingTop: 6 },
 });

@@ -1,41 +1,88 @@
-import { View, ScrollView, Share, Linking, FlatList, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, ScrollView, Linking, FlatList, Alert, Image, Pressable, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from '../components/AppText';
 import Badge from '../components/Badge';
-import BottomBar from '../components/BottomBar';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import CategoryBadge from '../components/CategoryBadge';
+import ContextCard from '../components/ContextCard';
+import EventAnnouncement from '../components/EventAnnouncement';
+import EventCard from '../components/EventCard';
+import ForecastRow from '../components/ForecastRow';
+import GradientScrim from '../components/GradientScrim';
 import HeaderBar from '../components/HeaderBar';
 import Icon from '../components/Icon';
 import IconButton from '../components/IconButton';
+import InfoNote from '../components/InfoNote';
+import OsmMap from '../components/OsmMap';
 import PlaceImage from '../components/PlaceImage';
 import StatTile from '../components/StatTile';
 import StateView from '../components/StateView';
 import TemplateCard from '../components/TemplateCard';
+import TipsCard from '../components/TipsCard';
+import UnderlineTabs from '../components/UnderlineTabs';
+import XplorCard from '../components/XplorCard';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { usePlan } from '../context/PlanContext';
-import { getPlace, getTemplates } from '../services/ApiService';
-import { getCategory } from '../data/categories';
-import { DAY_KEYS, DAY_LABELS } from '../data/constants';
-import { formatHours, getHoursForDate, normalizeOpeningHours, dayKeyOf } from '../utils/openingHours';
-import { toISODate } from '../utils/format';
+import { getPlace, getTemplates, getEvents, getStories, getForecast, getNearbyFood } from '../services/ApiService';
+import { DAY_KEYS, DAY_LABELS, RULES, START_POINTS } from '../data/constants';
+import { formatHours, normalizeOpeningHours, dayKeyOf } from '../utils/openingHours';
+import { toISODate, addDays, formatDistance } from '../utils/format';
+import { haversineKm } from '../utils/geo';
 import { ROUTES } from '../navigation/routes';
 import { COLORS } from '../theme/colors';
-import { RADIUS } from '../theme/spacing';
+import { RADIUS, SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 
-// Figma 03 · Detail Tempat
+// Figma 18 · Detail Tempat — Foto Penuh
+// Hero foto penuh (kembali, hati = rencana, galeri, tombol rute), lembar dengan tab:
+//   Ringkasan : statistik, pengumuman acara hari ini, tips, tentang, jam buka, kisah budaya, kalender acara, template
+//   Cuaca     : prakiraan 7 hari (backend /weather)
+//   Sekitar   : peta OpenStreetMap + kuliner terdekat dari Xplor Bandung
+const EVENT_RANGE_DAYS = 30;
+const FORECAST_DAYS = 7;
+const TABS = [
+  { key: 'ringkasan', label: 'Ringkasan' },
+  { key: 'cuaca', label: 'Cuaca' },
+  { key: 'sekitar', label: 'Sekitar' },
+];
+
+// Tips dari data tempat (API boleh mengirim `tips: string[]`; bila tidak ada, disusun dari jam buka & jenis ruang)
+function buildTips(place, week) {
+  if (Array.isArray(place.tips) && place.tips.length) return place.tips;
+  const tips = [];
+  const opens = Object.values(week).filter(Boolean).map((h) => h.open).sort()[0];
+  const closedDays = DAY_KEYS.filter((k) => !week[k]).map((k) => DAY_LABELS[k]);
+  if (opens) tips.push(`Buka mulai ${opens}. Datang lebih awal agar tidak ramai${place.outdoor ? ' dan cuaca masih cerah' : ''}.`);
+  if (closedDays.length && closedDays.length < 7) tips.push(`Tutup setiap ${closedDays.join(', ')}.`);
+  if (place.outdoor) tips.push(`Karena ruang terbuka, Bolang memberi RAIN_RISK bila peluang hujan ${RULES.rainThreshold}% atau lebih.`);
+  else tips.push('Ruang tertutup, cocok sebagai pengganti saat hujan.');
+  return tips;
+}
+
 export default function DetailTempatScreen({ navigation, route }) {
   const { placeId, place: initial } = route.params;
   const insets = useSafeAreaInsets();
   const { width, gutter, isWide } = useResponsive();
   const plan = usePlan();
+  const [tab, setTab] = useState('ringkasan');
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   const { data: place, loading, error, reload } = useApi(() => getPlace(placeId), [placeId], { initialData: initial || null });
   const { data: templates } = useApi(() => getTemplates({ place_id: placeId }), [placeId]);
+  const regionPrefix = String(place?.region_code || '').slice(0, 5);
+  const todayIso = toISODate();
+  const hasCoord = place?.lat != null && place?.lon != null;
+  const events = useApi(
+    () => (regionPrefix ? getEvents(regionPrefix, todayIso, addDays(todayIso, EVENT_RANGE_DAYS), placeId) : Promise.resolve([])),
+    [regionPrefix, placeId, todayIso],
+  );
+  const stories = useApi(() => (regionPrefix ? getStories([regionPrefix]) : Promise.resolve([])), [regionPrefix]);
+  const forecast = useApi(() => (hasCoord ? getForecast(place.lat, place.lon, todayIso, addDays(todayIso, FORECAST_DAYS - 1)) : Promise.resolve([])), [hasCoord, place?.lat, place?.lon, todayIso]);
+  const food = useApi(() => (hasCoord ? getNearbyFood(place.lat, place.lon) : Promise.resolve([])), [hasCoord, place?.lat, place?.lon]);
 
   if (!place) {
     return (
@@ -46,114 +93,215 @@ export default function DetailTempatScreen({ navigation, route }) {
     );
   }
 
-  const today = toISODate();
   const week = normalizeOpeningHours(place.opening_hours);
-  const todayKey = dayKeyOf(today);
-  const cat = getCategory(place.category);
+  const todayKey = dayKeyOf(todayIso);
   const selected = plan.isSelected(place.id);
-  const heroHeight = Math.min(Math.max(width * (isWide ? 0.5 : 0.85), 260), 420);
+  const heroHeight = Math.min(Math.max(width * (isWide ? 0.5 : 0.95), 300), 460);
+  const photos = Array.isArray(place.photos) ? place.photos.filter(Boolean) : [];
+  const heroPlace = photos.length ? { ...place, image_url: photos[photoIndex] || photos[0] } : place;
+  const distanceKm = hasCoord ? haversineKm(START_POINTS[0], place) : null;
 
-  const share = () =>
-    Share.share({ message: `${place.name} (${cat.label}) · ${place.region_name || place.region_code}\nJam buka hari ini: ${formatHours(getHoursForDate(place.opening_hours, today))}\nhttps://maps.google.com/?q=${place.lat},${place.lon}` });
+  // Acara di tempat ini didahulukan, lalu acara lain di wilayah yang sama
+  const eventList = [...(events.data || [])].sort((a, b) => Number(b.place_id === place.id) - Number(a.place_id === place.id) || a.date.localeCompare(b.date));
+  const todayEvents = eventList.filter((e) => e.date === todayIso);
+  const showEvent = (e) => Alert.alert(e.title, [e.summary, e.time ? `Mulai pukul ${e.time}` : null].filter(Boolean).join('\n\n'));
   const openMaps = () => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`);
+  const openRoute = () => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lon}`);
+
+  const ringkasan = (
+    <>
+      <View style={styles.stats}>
+        <View style={styles.statWide}>
+          <StatTile icon="time-outline" tone="green" value={formatHours(week[todayKey])} label="Jam buka" />
+        </View>
+        <StatTile icon="hourglass-outline" tone="purple" value={`${place.default_visit_min} mnt`} label="Lama bawaan" />
+        <StatTile icon="pricetag-outline" tone="blue" value={distanceKm != null ? formatDistance(distanceKm * 1000) : '–'} label="Jarak" />
+      </View>
+
+      <EventAnnouncement title={`Hari ini ada ${todayEvents.length > 1 ? `${todayEvents.length} acara` : 'acara'} di sekitar sini`} events={todayEvents} onPressEvent={showEvent} />
+
+      <TipsCard title="Tips kunjungan" items={buildTips(place, week)} />
+
+      <AppText variant="h3">Tentang tempat</AppText>
+      <AppText variant="body" color="textSecondary">
+        {place.description || 'Belum ada deskripsi untuk tempat ini.'}
+      </AppText>
+
+      <AppText variant="h3">Jam buka minggu ini</AppText>
+      <Card padding={14}>
+        {DAY_KEYS.map((k) => (
+          <View key={k} style={[styles.dayRow, k === todayKey ? styles.today : null]}>
+            <AppText variant={k === todayKey ? 'title' : 'body'} color={k === todayKey ? 'primaryDark' : 'textSecondary'}>
+              {DAY_LABELS[k]}
+            </AppText>
+            <AppText variant={k === todayKey ? 'title' : 'body'} color={week[k] ? (k === todayKey ? 'primaryDark' : 'text') : 'danger'}>
+              {formatHours(week[k])}
+            </AppText>
+          </View>
+        ))}
+      </Card>
+
+      <AppText variant="h3">Kisah budaya</AppText>
+      {stories.loading ? (
+        <InfoNote tone="neutral" icon="hourglass-outline">Memuat kisah...</InfoNote>
+      ) : stories.error ? (
+        <InfoNote tone="neutral" icon="cloud-offline-outline">Kisah budaya sedang tidak tersedia. Info tempat lainnya tetap bisa dipakai.</InfoNote>
+      ) : stories.data?.length ? (
+        <View style={styles.list}>
+          {stories.data.slice(0, 3).map((k) => (
+            <ContextCard key={k.id} kind="kisah" title={k.title} source="Kisah & Kalender Budaya" onPress={() => Alert.alert(k.title, k.summary || 'Detail belum tersedia.')} />
+          ))}
+        </View>
+      ) : (
+        <InfoNote tone="neutral" icon="book-outline">Belum ada kisah untuk wilayah ini.</InfoNote>
+      )}
+
+      <AppText variant="h3">Kalender acara budaya</AppText>
+      {events.loading ? (
+        <InfoNote tone="neutral" icon="hourglass-outline">Memuat acara...</InfoNote>
+      ) : events.error ? (
+        <InfoNote tone="neutral" icon="cloud-offline-outline">Kalender Budaya sedang tidak tersedia. Info tempat lainnya tetap bisa dipakai.</InfoNote>
+      ) : eventList.length ? (
+        <View style={styles.list}>
+          {eventList.slice(0, 5).map((e) => (
+            <EventCard key={e.id} event={e} onPress={() => showEvent(e)} />
+          ))}
+        </View>
+      ) : (
+        <InfoNote tone="neutral" icon="calendar-outline">{`Belum ada acara di wilayah ini dalam ${EVENT_RANGE_DAYS} hari ke depan.`}</InfoNote>
+      )}
+
+      {templates?.length ? (
+        <>
+          <AppText variant="h3">Template yang melewati tempat ini</AppText>
+          <FlatList
+            horizontal
+            data={templates}
+            keyExtractor={(t) => t.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tplList}
+            style={{ marginHorizontal: -gutter }}
+            renderItem={({ item }) => (
+              <TemplateCard
+                template={item}
+                coverPlace={place}
+                width={210}
+                onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: item.place_ids, days: item.days, title: item.title } })}
+              />
+            )}
+            ListHeaderComponent={<View style={{ width: gutter - 12 }} />}
+            ListFooterComponent={<View style={{ width: gutter - 12 }} />}
+          />
+        </>
+      ) : null}
+    </>
+  );
+
+  const cuaca = (
+    <>
+      <AppText variant="bodySm" color="textSecondary">
+        {`Prakiraan ${FORECAST_DAYS} hari di lokasi ini.${place.outdoor ? ` Hari dengan peluang hujan ≥ ${RULES.rainThreshold}% ditandai RAIN_RISK.` : ''}`}
+      </AppText>
+      {forecast.loading ? (
+        <InfoNote tone="neutral" icon="hourglass-outline">Memuat prakiraan...</InfoNote>
+      ) : forecast.error || !forecast.data?.length ? (
+        <InfoNote tone="neutral" icon="cloud-offline-outline">Prakiraan cuaca belum tersedia.</InfoNote>
+      ) : (
+        <View style={styles.list}>
+          {forecast.data.map((w) => (
+            <ForecastRow key={w.date} weather={w} warnOutdoor={place.outdoor} />
+          ))}
+        </View>
+      )}
+    </>
+  );
+
+  const sekitar = (
+    <>
+      <Card padding={0} style={styles.mapCard}>
+        <OsmMap markers={[{ lat: place.lat, lon: place.lon, color: COLORS.primary }]} height={200} radius={0} accessibilityLabel={`Peta lokasi ${place.name}`} />
+        <View style={styles.mapFooter}>
+          <AppText variant="bodySm" color="textSecondary" style={styles.flex}>
+            {place.region_name ? `${place.region_name} · kode ${place.region_code}` : `Kode wilayah ${place.region_code}`}
+          </AppText>
+          <Button title="Buka di Maps" size="sm" variant="outline" icon="map-outline" onPress={openMaps} />
+        </View>
+      </Card>
+      <XplorCard title="Kuliner di sekitar tempat ini" items={food.data || []} loading={food.loading} error={food.error} onPressItem={(f) => Alert.alert(f.name, [f.cuisine, 'Sumber: Xplor Bandung'].filter(Boolean).join('\n'))} />
+    </>
+  );
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <PlaceImage place={place} radius={0} style={{ width: '100%', height: heroHeight }} />
-        <View style={[styles.sheet, { paddingHorizontal: gutter }]}>
-          <View style={styles.inner}>
+        <View style={{ height: heroHeight }}>
+          <PlaceImage place={heroPlace} radius={0} style={StyleSheet.absoluteFill} />
+          <GradientScrim from={0.25} to={0.7} start={0.1} />
+          <View style={[styles.heroText, { left: gutter, right: gutter + 70 }]}>
             <View style={styles.badges}>
               <CategoryBadge category={place.category} />
-              <Badge label={place.outdoor ? 'Ruang terbuka' : 'Ruang tertutup'} tone={place.outdoor ? 'green' : 'neutral'} icon={place.outdoor ? 'sunny-outline' : 'home-outline'} />
+              {place.outdoor ? <Badge label="Ruang terbuka" tone="green" /> : <Badge label="Ruang tertutup" tone="neutral" />}
             </View>
-            <AppText variant="h1">{place.name}</AppText>
+            <AppText variant="h1" color="white" style={styles.title}>
+              {place.name}
+            </AppText>
             <View style={styles.loc}>
-              <Icon name="location-outline" size={16} color="muted" />
-              <AppText variant="bodySm" color="textSecondary" style={styles.flex}>
-                {place.region_name ? `${place.region_name} · kode ${place.region_code}` : `Kode wilayah ${place.region_code}`}
+              <Icon name="location-outline" size={16} color={COLORS.white} />
+              <AppText variant="bodySm" color="white" numberOfLines={1} style={styles.flex}>
+                {place.region_name || `Kode wilayah ${place.region_code}`}
               </AppText>
             </View>
-
-            <View style={styles.stats}>
-              <StatTile icon="time-outline" tone="green" value={formatHours(week[todayKey])} label="Jam buka hari ini" />
-              <StatTile icon="hourglass-outline" tone="purple" value={`${place.default_visit_min} mnt`} label="Lama bawaan" />
-              <StatTile icon="pricetag-outline" tone={cat.tone} value={cat.label} label="Kategori" />
-            </View>
-
-            <AppText variant="h3">Tentang tempat</AppText>
-            <AppText variant="body" color="textSecondary">
-              {place.description || 'Belum ada deskripsi untuk tempat ini.'}
-            </AppText>
-
-            <AppText variant="h3">Jam buka minggu ini</AppText>
-            <Card padding={14}>
-              {DAY_KEYS.map((k) => (
-                <View key={k} style={[styles.dayRow, k === todayKey ? styles.today : null]}>
-                  <AppText variant={k === todayKey ? 'title' : 'body'} color={k === todayKey ? 'primaryDark' : 'textSecondary'}>
-                    {DAY_LABELS[k]}
-                  </AppText>
-                  <AppText variant={k === todayKey ? 'title' : 'body'} color={week[k] ? (k === todayKey ? 'primaryDark' : 'text') : 'danger'}>
-                    {formatHours(week[k])}
-                  </AppText>
-                </View>
+          </View>
+          {photos.length > 1 ? (
+            <View style={[styles.gallery, { top: insets.top + 64, right: gutter }]}>
+              {photos.slice(0, 3).map((uri, i) => (
+                <Pressable key={uri} onPress={() => setPhotoIndex(i)} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1}`} style={[styles.thumb, i === photoIndex ? styles.thumbActive : null]}>
+                  <Image source={{ uri }} style={styles.thumbImg} />
+                </Pressable>
               ))}
-            </Card>
+            </View>
+          ) : null}
+        </View>
 
-            <AppText variant="h3">Lokasi</AppText>
-            <Card padding={0} style={styles.mapCard}>
-              <View style={styles.map}>
-                <Icon name="location" size={34} color="primary" />
-              </View>
-              <View style={styles.mapFooter}>
-                <AppText variant="bodySm" color="textSecondary" style={styles.flex}>
-                  {`${Number(place.lat).toFixed(4)}, ${Number(place.lon).toFixed(4)}`}
-                </AppText>
-                <Button title="Buka di Maps" size="sm" variant="outline" icon="map-outline" onPress={openMaps} />
-              </View>
-            </Card>
-
-            {templates?.length ? (
-              <>
-                <AppText variant="h3">Template yang melewati tempat ini</AppText>
-                <FlatList
-                  horizontal
-                  data={templates}
-                  keyExtractor={(t) => t.id}
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.tplList}
-                  style={{ marginHorizontal: -gutter }}
-                  renderItem={({ item }) => (
-                    <TemplateCard
-                      template={item}
-                      coverPlace={place}
-                      width={210}
-                      onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: item.place_ids, days: item.days, title: item.title } })}
-                    />
-                  )}
-                  ListHeaderComponent={<View style={{ width: gutter - 12 }} />}
-                  ListFooterComponent={<View style={{ width: gutter - 12 }} />}
-                />
-              </>
-            ) : null}
+        <View style={[styles.sheet, { paddingHorizontal: gutter }]}>
+          {hasCoord ? (
+            <Pressable onPress={openRoute} style={[styles.routeFab, { right: gutter }]} accessibilityRole="button" accessibilityLabel="Petunjuk rute ke tempat ini">
+              <Icon name="git-commit-outline" size={24} color="accent" />
+            </Pressable>
+          ) : null}
+          <View style={styles.inner}>
+            <UnderlineTabs items={TABS} value={tab} onChange={setTab} />
+            {tab === 'ringkasan' ? ringkasan : tab === 'cuaca' ? cuaca : sekitar}
           </View>
         </View>
       </ScrollView>
 
-      <View style={[styles.topBar, { top: insets.top + 8, paddingHorizontal: 16 }]} pointerEvents="box-none">
+      <View style={[styles.topBar, { top: insets.top + 8, paddingHorizontal: gutter }]} pointerEvents="box-none">
         <IconButton name="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel="Kembali" />
-        <IconButton name="share-outline" onPress={share} color={COLORS.primaryDark} accessibilityLabel="Bagikan tempat" />
+        <IconButton
+          name={selected ? 'heart' : 'heart-outline'}
+          color={selected ? COLORS.accent : COLORS.primaryDark}
+          onPress={() => (selected ? plan.remove(place.id) : plan.add(place))}
+          accessibilityLabel={selected ? 'Hapus dari rencana' : 'Tambah ke rencana'}
+        />
       </View>
 
-      <BottomBar>
-        {selected
-          ? [
-              <Button key="rm" title="Hapus dari rencana" variant="secondary" onPress={() => plan.remove(place.id)} />,
-              <Button key="go" title={`Lihat rencana (${plan.count})`} onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />,
-            ]
-          : <Button title="Tambah ke rencana" icon="add" onPress={() => plan.add(place)} testID="btn-add" />}
-      </BottomBar>
+      <View style={[styles.cta, { paddingBottom: insets.bottom + 14, paddingHorizontal: gutter }]}>
+        <View style={styles.ctaInner}>
+          <View style={styles.flex}>
+            <AppText variant="caption" color="muted">
+              Estimasi kunjungan
+            </AppText>
+            <AppText variant="h3">{`${place.default_visit_min} menit`}</AppText>
+          </View>
+          {selected ? (
+            <Button title={`Lihat rencana (${plan.count})`} onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} style={styles.ctaBtn} />
+          ) : (
+            <Button title="Tambah ke rencana" onPress={() => plan.add(place)} style={styles.ctaBtn} testID="btn-add" />
+          )}
+        </View>
+      </View>
     </View>
   );
 }
@@ -161,24 +309,28 @@ export default function DetailTempatScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   scroll: { paddingBottom: 24 },
-  sheet: {
-    marginTop: -28,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    backgroundColor: COLORS.background,
-    paddingTop: 22,
-    alignItems: 'center',
-  },
-  inner: { width: '100%', maxWidth: MAX_WIDTH.form, gap: 14 },
+  heroText: { position: 'absolute', bottom: 48, gap: 8 },
+  title: { fontSize: 30, lineHeight: 36 },
   badges: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   loc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flex: { flex: 1 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  gallery: { position: 'absolute', gap: 10 },
+  thumb: { width: 56, height: 56, borderRadius: 14, borderWidth: 2, borderColor: COLORS.glass, overflow: 'hidden' },
+  thumbActive: { borderColor: COLORS.white, borderWidth: 3 },
+  thumbImg: { width: '100%', height: '100%' },
+  sheet: { marginTop: -32, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, backgroundColor: COLORS.background, paddingTop: 22, alignItems: 'center' },
+  routeFab: { position: 'absolute', top: -30, width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', zIndex: 2, ...SHADOW.float },
+  inner: { width: '100%', maxWidth: MAX_WIDTH.form, gap: 14 },
+  stats: { flexDirection: 'row', gap: 10 },
+  statWide: { flex: 1.35 },
   dayRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8 },
   today: { backgroundColor: COLORS.primarySoft },
+  list: { gap: 10 },
   mapCard: { overflow: 'hidden' },
-  map: { height: 120, backgroundColor: COLORS.primarySoft, alignItems: 'center', justifyContent: 'center' },
   mapFooter: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   tplList: { gap: 12, paddingVertical: 4 },
   topBar: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between' },
+  cta: { backgroundColor: COLORS.card, paddingTop: 14, alignItems: 'center', ...SHADOW.nav },
+  ctaInner: { width: '100%', maxWidth: MAX_WIDTH.form, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  ctaBtn: { flex: 1.6 },
 });

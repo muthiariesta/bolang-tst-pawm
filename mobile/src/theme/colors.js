@@ -60,7 +60,10 @@ export const COLORS = {
   sun: PALETTE.sun,
 
   white: '#FFFFFF',
+  glass: 'rgba(255,255,255,0.85)', // latar label di atas peta
   overlay: 'rgba(21, 32, 27, 0.45)',
+  scrim: '#0E1A14', // gradasi gelap di atas foto (kartu foto & hero)
+  scrimSoft: 'rgba(14, 26, 20, 0.35)', // tombol bulat di atas foto
 };
 
 // Tone = pasangan latar + teks. Sama dengan variabel alias di Figma:

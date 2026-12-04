@@ -26,7 +26,7 @@ export function PlanProvider({ children }) {
 
   const remove = (id) => setSelectedIds((prev) => prev.filter((x) => x !== id));
 
-  // Dari template / Rencana Ajaib: ganti seluruh pilihan
+  // Dari template: ganti seluruh pilihan
   const replace = (ids, places = []) => {
     places.forEach(remember);
     setSelectedIds([...new Set(ids)]);
