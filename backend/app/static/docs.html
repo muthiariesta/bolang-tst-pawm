@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bolang API · Dokumentasi</title>
+<meta name="description" content="Dokumentasi Bolang API (Jelajah Rute): katalog tempat wisata Bandung Raya, cuaca, rute, dan template itinerary.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2125;--mut:#5b6168;--line:#e3e5e0;--bg:#fbfbf9;--card:#fff;--soft:#f3f2ee;--g:#3d7a5c;--gd:#2c5c44;
+--code:#1f2522;--codet:#e8ece9}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15.5px;line-height:1.65}
+a{color:var(--gd)}code,pre{font-family:"IBM Plex Mono",ui-monospace,monospace}
+p code,li code,td code,.note code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.86em;word-break:break-word}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);background:var(--card);padding:24px 18px}
+.brand{font-weight:700;font-size:19px;margin:0 0 2px}.brand span{color:var(--g)}
+.ver{font-size:12.5px;color:var(--mut);margin-bottom:18px}
+aside a{display:block;text-decoration:none;color:var(--ink);border-radius:7px}
+aside .n1{font-weight:600;font-size:14px;padding:6px 10px;margin-top:2px}
+aside .n2{font-size:13px;color:var(--mut);padding:3px 10px 3px 22px}
+aside a:hover{background:var(--soft)}aside a.on{background:#e7efe9;color:var(--gd)}
+main{padding:40px 56px 80px;max-width:1040px}
+header.top h1{font-size:34px;line-height:1.2;margin:0 0 8px}
+header.top p{color:var(--mut);margin:0 0 18px;max-width:720px}
+.base{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.base b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.base code{font-size:15px}
+section{padding-top:28px;margin-top:28px;border-top:1px solid var(--line)}
+h2{font-size:25px;margin:0 0 12px}h3{font-size:19px;margin:28px 0 8px}h4{font-size:16.5px;margin:18px 0 4px}
+h5{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 0 6px}
+.lead{font-size:17px}
+.tw{overflow-x:auto;margin:10px 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:#2f3a34;color:#fff;text-align:left;font-weight:600;padding:9px 12px;white-space:nowrap}
+td{padding:8px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even) td{background:#f8f8f5}
+table.kv thead{display:none}table.kv td:first-child{font-weight:600;width:210px;white-space:nowrap}
+table.tasks td:nth-child(4){white-space:nowrap}
+.m{display:inline-block;font:600 11.5px "IBM Plex Mono",monospace;padding:2px 7px;border-radius:5px;color:#fff;min-width:56px;text-align:center}
+.m-get{background:#3d7a5c}.m-post{background:#b4572e}.m-patch{background:#6a5a9e}.m-delete{background:#a83232}
+.acc{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+.a-pub{color:#2c5c44;border-color:#9cc3ad;background:#eef6f1}.a-jwt{color:#8a4b12;border-color:#e2b98f;background:#fcf3ea}
+.a-adm{color:#8a2525;border-color:#e3a5a5;background:#fbefef}
+.ep{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0}
+.ep-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ep-head .path{font-size:16px;font-weight:600}
+.ep h4{margin-top:10px}
+.code{background:var(--code);border-radius:10px;margin:8px 0 14px;overflow:hidden}
+.code-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#29312d;color:#9fb0a6;font-size:12px}
+.copy{font:inherit;color:#dfe7e2;background:transparent;border:1px solid #55625b;border-radius:6px;padding:2px 10px;cursor:pointer}
+.copy:hover{background:#3a443f}
+pre{margin:0;padding:14px 16px;overflow-x:auto;color:var(--codet);font-size:13px;line-height:1.55}
+.note{background:#fcf3ea;border:1px solid #efd2b4;border-radius:10px;padding:12px 16px;margin:14px 0}
+.steps li,.tips li{margin:6px 0}
+.ecode{display:inline-block;font:500 12.5px "IBM Plex Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0}
+footer{color:var(--mut);font-size:13px;margin-top:48px}
+.menu{display:none}
+@media (max-width:900px){
+ .layout{display:block}
+ aside{position:fixed;inset:0 25% 0 0;z-index:9;transform:translateX(-105%);transition:transform .2s;height:100%;box-shadow:0 0 40px #0003}
+ aside.open{transform:none}
+ .menu{display:inline-block;position:sticky;top:10px;z-index:8;margin:10px 16px 0;font:600 14px "IBM Plex Sans",system-ui,sans-serif;box-shadow:0 2px 8px #0003;background:var(--ink);color:#fff;border:0;border-radius:8px;padding:8px 14px}
+ main{padding:20px 16px 60px}header.top h1{font-size:27px}
+ table.kv td:first-child{width:auto;white-space:normal}
+ table.tasks th:nth-child(2),table.tasks td:nth-child(2){display:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}aside{transition:none}}
+</style></head>
+<body><button class="menu" type="button">Menu</button><div class="layout">
+<aside><p class="brand">Bolang <span>API</span></p><div class="ver">Jelajah Rute · v1.1.0</div><nav><a href="#pengenalan" class="n1">Pengenalan</a><a href="#mulai" class="n1">Mulai cepat</a><a href="#autentikasi" class="n1">Header & autentikasi</a><a href="#api-key" class="n2">X-API-Key</a><a href="#jwt" class="n2">Token JWT</a><a href="#format" class="n1">Format respons</a><a href="#cluster" class="n1">Daftar cluster</a><a href="#daftar-task" class="n1">Daftar task</a><a href="#c-sistem" class="n1">Cluster Sistem</a><a href="#c-katalog" class="n1">Cluster Katalog Tempat</a><a href="#c-rute-cuaca" class="n1">Cluster Rute & Cuaca</a><a href="#c-template" class="n1">Cluster Template</a><a href="#c-akun" class="n1">Cluster Akun</a><a href="#c-itinerary" class="n1">Cluster Itinerary</a><a href="#c-admin" class="n1">Cluster Admin</a><a href="#kelas" class="n1">Kelas pokok</a><a href="#k-place" class="n2">Place</a><a href="#k-weather" class="n2">Weather</a><a href="#k-route" class="n2">Route</a><a href="#k-template" class="n2">Template</a><a href="#k-itinerary" class="n2">Itinerary</a><a href="#k-user" class="n2">User & ApiKey</a><a href="#error" class="n1">Kode error</a><a href="#tips" class="n1">Kuota & tips integrasi</a><a href="#contoh-kode" class="n1">Contoh kode</a><a href="#kontak" class="n1">Kontak & perubahan</a></nav></aside>
+<main><header class="top"><h1>Dokumentasi Bolang API</h1>
+<p>Panduan lengkap memakai layanan Jelajah Rute: cara mendapatkan API key, daftar cluster dan task, bentuk data,
+contoh permintaan, dan cara menangani error.</p>
+<div class="base"><b>Base URL</b><code>https://bertigasamatitut.stei.fun/api</code></div></header>
+<section id="pengenalan"><h2>Pengenalan</h2>
+<p class="lead">Bolang API menyediakan data tempat wisata Bandung Raya, prakiraan cuaca harian, estimasi rute,
+dan template rencana perjalanan. Layanan lain bisa memakainya lewat REST API dengan format JSON.</p>
+<div class="tw"><table class="kv"><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Base URL</td><td><code>https://bertigasamatitut.stei.fun/api</code></td></tr><tr><td>Format</td><td>JSON, UTF-8. Waktu memakai WIB (UTC+7), tanggal <code>YYYY-MM-DD</code></td></tr><tr><td>Versi</td><td>1.1.0 (cek di <code>GET /health</code>)</td></tr><tr><td>Kontrak OpenAPI</td><td><a href="https://bertigasamatitut.stei.fun/api/openapi.json">https://bertigasamatitut.stei.fun/api/openapi.json</a></td></tr><tr><td>Sumber data</td><td>Katalog Tempat milik Bolang, cuaca dari <a href="https://open-meteo.com">Open-Meteo</a>, rute dari <a href="https://project-osrm.org">OSRM</a></td></tr><tr><td>Server</td><td>FastAPI + SQLite di STB, gateway Nginx, Cloudflare Tunnel</td></tr><tr><td>Pengembang</td><td>Kelompok Bertiga Sama Titut, K01 II3160 TST</td></tr></tbody></table></div>
+<p>Semua path di dokumen ini ditulis relatif terhadap base URL. Contoh: <code>/places</code> berarti
+<code>https://bertigasamatitut.stei.fun/api/places</code>.</p>
+</section><section id="mulai"><h2>Mulai cepat</h2>
+<ol class="steps">
+<li><b>Cek layanan hidup.</b> Buka <a href="https://bertigasamatitut.stei.fun/api/health">https://bertigasamatitut.stei.fun/api/health</a> di browser. Harus muncul
+<code>{&quot;status&quot;: &quot;ok&quot;, ...}</code>.</li>
+<li><b>Minta API key</b> ke kami (lihat <a href="#api-key">Cara mendapatkan API key</a>). Simpan di variabel
+lingkungan server kalian, misalnya <code>BOLANG_API_KEY</code>.</li>
+<li><b>Panggil task publik</b> dengan header <code>X-API-Key</code>:</li>
+</ol>
+<div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>export BOLANG_API_KEY=&quot;jr_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&quot;
+curl &quot;https://bertigasamatitut.stei.fun/api/places?limit=5&quot; -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div>
+<ol class="steps" start="4">
+<li><b>Baca respons.</b> Daftar selalu berbentuk <code>{&quot;data&quot;: [...], &quot;page&quot;: 1, &quot;total&quot;: N}</code>. Error selalu
+berbentuk <code>{&quot;error&quot;: &quot;KODE&quot;, &quot;message&quot;: &quot;...&quot;}</code>.</li>
+<li><b>Pilih task</b> yang kalian butuhkan dari <a href="#daftar-task">Daftar task</a>.</li>
+</ol>
+</section><section id="autentikasi"><h2>Header & autentikasi</h2>
+<p>Ada dua jenis kredensial. Layanan lain cukup memakai <b>X-API-Key</b>. JWT hanya untuk data milik pengguna
+dan task admin.</p>
+<div class="tw"><table class=""><thead><tr><th>Header</th><th>Kapan dipakai</th><th>Isi</th></tr></thead><tbody><tr><td><code>X-API-Key</code></td><td>Panggilan dari server layanan lain</td><td><code>jr_</code> + 32 karakter acak</td></tr><tr><td><code>Authorization</code></td><td>Task bertanda JWT</td><td><code>Bearer &lt;token&gt;</code> dari <code>POST /auth/login</code></td></tr><tr><td><code>Content-Type</code></td><td>Semua POST dan PATCH</td><td><code>application/json</code></td></tr><tr><td><code>Accept</code></td><td>Opsional</td><td><code>application/json</code></td></tr></tbody></table></div>
+<h3 id="api-key">X-API-Key</h3>
+<p>Key menandai layanan mana yang memanggil dan memberi kuota sendiri, 60 permintaan per menit per key, terpisah
+dari pengguna umum. Task publik tetap bisa dicoba tanpa key, tapi kuotanya dihitung per IP.</p>
+<div class="code"><div class="code-bar"><span>http</span><button class="copy" type="button">Salin</button></div><pre><code>GET /api/places?category=museum HTTP/1.1
+Host: bertigasamatitut.stei.fun
+X-API-Key: jr_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+Accept: application/json</code></pre></div>
+<h4>Cara mendapatkan API key</h4>
+<ol class="steps">
+<li>Kirim nama layanan kalian ke kami, huruf kecil dan tanda hubung, misalnya <code>layanan-kuliner</code>.</li>
+<li>Admin membuat key lewat <code>POST /admin/api-keys</code> dan mengirimkannya lewat pesan pribadi.</li>
+<li>Simpan key di variabel lingkungan server. Key hanya ditampilkan sekali.</li>
+<li>Kalau key bocor, minta kami mencabutnya. Key yang dicabut langsung ditolak.</li>
+</ol>
+<div class="note"><b>Penting.</b> Panggil API dari server kalian, bukan dari aplikasi mobile atau JavaScript di
+browser, karena key di dalam APK atau halaman web bisa dibaca siapa saja. Key yang salah selalu ditolak dengan
+<code>401 INVALID_API_KEY</code>, walaupun task-nya publik.</div>
+<h3 id="jwt">Token JWT</h3>
+<p>Untuk task bertanda <span class="acc a-jwt">JWT</span>, login dulu lalu kirim token di header
+<code>Authorization</code>. Token berlaku 1 jam (HS256). Itinerary hanya bisa dibaca dan diubah pemiliknya, dan task
+admin butuh akun berperan <code>admin</code>.</p>
+<div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>TOKEN=$(curl -s -X POST https://bertigasamatitut.stei.fun/api/auth/login \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;email&quot;: &quot;kamu@contoh.id&quot;, &quot;password&quot;: &quot;rahasia123&quot;}&#x27; | jq -r .token)
+
+curl https://bertigasamatitut.stei.fun/api/itineraries -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div>
+</section><section id="format"><h2>Format respons</h2>
+<div class="tw"><table class=""><thead><tr><th>Jenis</th><th>Bentuk</th><th>Contoh</th></tr></thead><tbody><tr><td>Satu objek</td><td>Objek langsung</td><td><code>{&quot;id&quot;: &quot;curug-dago&quot;, &quot;name&quot;: &quot;Curug Dago&quot;, ...}</code></td></tr><tr><td>Daftar</td><td><code>data</code>, <code>page</code>, <code>total</code></td><td><code>{&quot;data&quot;: [...], &quot;page&quot;: 1, &quot;total&quot;: 5}</code></td></tr><tr><td>Error</td><td><code>error</code> (kode tetap) dan <code>message</code> (kalimat)</td><td><code>{&quot;error&quot;: &quot;NOT_FOUND&quot;, &quot;message&quot;: &quot;Tempat tidak ditemukan.&quot;}</code></td></tr></tbody></table></div>
+<p>Gunakan field <code>error</code> untuk logika program, karena nilainya tetap. Isi <code>message</code> bisa berubah
+dan hanya untuk ditampilkan.</p>
+</section><section id="cluster"><h2>Daftar cluster</h2>
+<p>Task dikelompokkan jadi tujuh cluster sesuai domainnya. Untuk integrasi antarlayanan, cluster yang paling
+berguna adalah <b>Katalog Tempat</b>, <b>Rute &amp; Cuaca</b>, dan <b>Template</b>, semuanya publik.</p>
+<div class="tw"><table class=""><thead><tr><th>Cluster</th><th>Isi</th><th>Task</th><th>Akses</th></tr></thead><tbody><tr><td><a href="#c-sistem">Sistem</a></td><td>Cek apakah layanan hidup. Cocok untuk health check di sisi kalian.</td><td>1</td><td>Publik</td></tr><tr><td><a href="#c-katalog">Katalog Tempat</a></td><td>Data tempat wisata Bandung Raya: koordinat, kode kecamatan, kategori, jam buka, lama kunjungan, ruang terbuka atau tertutup, dan foto. Baca publik, tulis khusus admin.</td><td>4</td><td>Publik, JWT admin</td></tr><tr><td><a href="#c-rute-cuaca">Rute & Cuaca</a></td><td>Prakiraan cuaca harian dari Open-Meteo dan estimasi jarak, waktu tempuh, serta garis rute dari OSRM. Hasil disimpan 30 menit, jadi panggilan berulang cepat.</td><td>2</td><td>Publik</td></tr><tr><td><a href="#c-template">Template</a></td><td>Rencana perjalanan siap pakai yang dibagikan pengguna. Isinya hanya urutan tempat, tanpa data pribadi.</td><td>2</td><td>Publik, JWT pemilik</td></tr><tr><td><a href="#c-akun">Akun</a></td><td>Daftar, masuk, dan profil pengguna. Token JWT berlaku 1 jam.</td><td>3</td><td>Publik, JWT</td></tr><tr><td><a href="#c-itinerary">Itinerary</a></td><td>Menyusun rencana 1 sampai 7 hari: urutan tempat, jam tiba yang masuk jam buka, waktu tempuh, cuaca, dan peringatan hujan. Data pribadi, hanya pemilik yang bisa membaca dan mengubah.</td><td>4</td><td>JWT, JWT pemilik</td></tr><tr><td><a href="#c-admin">Admin</a></td><td>Mengelola API key untuk layanan lain. Khusus akun berperan admin.</td><td>3</td><td>JWT admin</td></tr></tbody></table></div>
+</section><section id="daftar-task"><h2>Daftar task</h2>
+<p>Ada 19 task. Klik path untuk melihat cara pakainya.</p>
+<div class="tw"><table class="tasks"><thead><tr><th>No</th><th>Cluster</th><th>Method</th><th>Path</th><th>Fungsi</th><th>Akses</th></tr></thead><tbody><tr><td>1</td><td>Sistem</td><td><span class="m m-get">GET</span></td><td><a href="#t-1"><code>/health</code></a></td><td>Cek layanan hidup dan versi</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>2</td><td>Katalog Tempat</td><td><span class="m m-get">GET</span></td><td><a href="#t-2"><code>/places</code></a></td><td>Daftar tempat</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>3</td><td>Katalog Tempat</td><td><span class="m m-get">GET</span></td><td><a href="#t-3"><code>/places/{place_id}</code></a></td><td>Detail satu tempat</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>4</td><td>Katalog Tempat</td><td><span class="m m-post">POST</span></td><td><a href="#t-4"><code>/places</code></a></td><td>Tambah tempat</td><td><span class="acc a-adm">JWT admin</span></td></tr><tr><td>5</td><td>Katalog Tempat</td><td><span class="m m-patch">PATCH</span></td><td><a href="#t-5"><code>/places/{place_id}</code></a></td><td>Ubah data tempat</td><td><span class="acc a-adm">JWT admin</span></td></tr><tr><td>6</td><td>Rute & Cuaca</td><td><span class="m m-get">GET</span></td><td><a href="#t-6"><code>/weather</code></a></td><td>Prakiraan cuaca</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>7</td><td>Rute & Cuaca</td><td><span class="m m-post">POST</span></td><td><a href="#t-7"><code>/route/estimate</code></a></td><td>Estimasi rute dua titik</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>8</td><td>Template</td><td><span class="m m-get">GET</span></td><td><a href="#t-8"><code>/templates</code></a></td><td>Daftar template</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>9</td><td>Template</td><td><span class="m m-post">POST</span></td><td><a href="#t-9"><code>/itineraries/{id}/share</code></a></td><td>Bagikan itinerary jadi template</td><td><span class="acc a-jwt">JWT pemilik</span></td></tr><tr><td>10</td><td>Akun</td><td><span class="m m-post">POST</span></td><td><a href="#t-10"><code>/auth/register</code></a></td><td>Daftar akun</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>11</td><td>Akun</td><td><span class="m m-post">POST</span></td><td><a href="#t-11"><code>/auth/login</code></a></td><td>Masuk</td><td><span class="acc a-pub">Publik</span></td></tr><tr><td>12</td><td>Akun</td><td><span class="m m-get">GET</span></td><td><a href="#t-12"><code>/auth/me</code></a></td><td>Profil pemilik token</td><td><span class="acc a-jwt">JWT</span></td></tr><tr><td>13</td><td>Itinerary</td><td><span class="m m-post">POST</span></td><td><a href="#t-13"><code>/itineraries</code></a></td><td>Susun itinerary</td><td><span class="acc a-jwt">JWT</span></td></tr><tr><td>14</td><td>Itinerary</td><td><span class="m m-get">GET</span></td><td><a href="#t-14"><code>/itineraries</code></a></td><td>Daftar itinerary sendiri</td><td><span class="acc a-jwt">JWT</span></td></tr><tr><td>15</td><td>Itinerary</td><td><span class="m m-get">GET</span></td><td><a href="#t-15"><code>/itineraries/{id}</code></a></td><td>Detail itinerary</td><td><span class="acc a-jwt">JWT pemilik</span></td></tr><tr><td>16</td><td>Itinerary</td><td><span class="m m-patch">PATCH</span></td><td><a href="#t-16"><code>/itineraries/{id}</code></a></td><td>Ubah itinerary</td><td><span class="acc a-jwt">JWT pemilik</span></td></tr><tr><td>17</td><td>Admin</td><td><span class="m m-post">POST</span></td><td><a href="#t-17"><code>/admin/api-keys</code></a></td><td>Buat API key</td><td><span class="acc a-adm">JWT admin</span></td></tr><tr><td>18</td><td>Admin</td><td><span class="m m-get">GET</span></td><td><a href="#t-18"><code>/admin/api-keys</code></a></td><td>Daftar API key</td><td><span class="acc a-adm">JWT admin</span></td></tr><tr><td>19</td><td>Admin</td><td><span class="m m-delete">DELETE</span></td><td><a href="#t-19"><code>/admin/api-keys/{key_id}</code></a></td><td>Cabut API key</td><td><span class="acc a-adm">JWT admin</span></td></tr></tbody></table></div>
+</section><section id="c-sistem"><h2>Cluster Sistem</h2><p>Cek apakah layanan hidup. Cocok untuk health check di sisi kalian.</p><article class="ep" id="t-1"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/health</code><span class="acc a-pub">Publik</span></div><h4>Cek layanan hidup dan versi</h4><p>Mengembalikan status dan versi layanan. Tidak memeriksa API key dan tidak dihitung kuota.</p><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/health</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;service&quot;: &quot;bolang&quot;,
+  &quot;version&quot;: &quot;1.1.0&quot;
+}</code></pre></div></article></section><section id="c-katalog"><h2>Cluster Katalog Tempat</h2><p>Data tempat wisata Bandung Raya: koordinat, kode kecamatan, kategori, jam buka, lama kunjungan, ruang terbuka atau tertutup, dan foto. Baca publik, tulis khusus admin.</p><article class="ep" id="t-2"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/places</code><span class="acc a-pub">Publik</span></div><h4>Daftar tempat</h4><p>Daftar tempat urut nama, dengan filter dan halaman.</p><h5>Parameter query</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>category</code></td><td>string</td><td>Tidak</td><td>Kategori persis, misalnya <code>museum</code>, <code>taman</code>, <code>air-terjun</code></td></tr><tr><td><code>region_code</code></td><td>string</td><td>Tidak</td><td>Awalan kode wilayah. <code>32.73</code> = Kota Bandung, <code>32.73.02</code> = satu kecamatan</td></tr><tr><td><code>outdoor</code></td><td>boolean</td><td>Tidak</td><td><code>true</code> ruang terbuka, <code>false</code> ruang tertutup</td></tr><tr><td><code>page</code></td><td>integer</td><td>Tidak</td><td>Bawaan 1</td></tr><tr><td><code>limit</code></td><td>integer</td><td>Tidak</td><td>Bawaan 20, maksimal 100</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl &quot;https://bertigasamatitut.stei.fun/api/places?region_code=32.73&amp;outdoor=true&amp;limit=50&quot; \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;curug-dago&quot;,
+      &quot;name&quot;: &quot;Curug Dago&quot;,
+      &quot;lat&quot;: -6.8655593,
+      &quot;lon&quot;: 107.6156121,
+      &quot;region_code&quot;: &quot;32.73.02&quot;,
+      &quot;category&quot;: &quot;air-terjun&quot;,
+      &quot;opening_hours&quot;: {
+        &quot;mon&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;tue&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;wed&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;thu&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;fri&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;sat&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ],
+        &quot;sun&quot;: [
+          &quot;08:00&quot;,
+          &quot;17:00&quot;
+        ]
+      },
+      &quot;default_visit_min&quot;: 60,
+      &quot;outdoor&quot;: true,
+      &quot;verified&quot;: true,
+      &quot;updated_at&quot;: &quot;2026-11-30T10:12:00+07:00&quot;,
+      &quot;photo&quot;: {
+        &quot;url&quot;: &quot;https://upload.wikimedia.org/.../Curug_Dago.jpg&quot;,
+        &quot;credit&quot;: &quot;Nama fotografer&quot;,
+        &quot;license&quot;: &quot;CC BY-SA 4.0&quot;,
+        &quot;source&quot;: &quot;https://commons.wikimedia.org/...&quot;
+      }
+    }
+  ],
+  &quot;page&quot;: 1,
+  &quot;total&quot;: 1
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">422 VALIDATION_ERROR</span> <span class="ecode">429 RATE_LIMITED</span></p></article><article class="ep" id="t-3"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/places/{place_id}</code><span class="acc a-pub">Publik</span></div><h4>Detail satu tempat</h4><p>Satu objek Place berdasarkan ID.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>place_id</code></td><td>string</td><td>ID tempat, misalnya <code>museum-geologi</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/places/curug-dago \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: &quot;curug-dago&quot;,
+  &quot;name&quot;: &quot;Curug Dago&quot;,
+  &quot;lat&quot;: -6.8655593,
+  &quot;lon&quot;: 107.6156121,
+  &quot;region_code&quot;: &quot;32.73.02&quot;,
+  &quot;category&quot;: &quot;air-terjun&quot;,
+  &quot;opening_hours&quot;: {
+    &quot;mon&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;tue&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;wed&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;thu&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;fri&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;sat&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ],
+    &quot;sun&quot;: [
+      &quot;08:00&quot;,
+      &quot;17:00&quot;
+    ]
+  },
+  &quot;default_visit_min&quot;: 60,
+  &quot;outdoor&quot;: true,
+  &quot;verified&quot;: true,
+  &quot;updated_at&quot;: &quot;2026-11-30T10:12:00+07:00&quot;,
+  &quot;photo&quot;: {
+    &quot;url&quot;: &quot;https://upload.wikimedia.org/.../Curug_Dago.jpg&quot;,
+    &quot;credit&quot;: &quot;Nama fotografer&quot;,
+    &quot;license&quot;: &quot;CC BY-SA 4.0&quot;,
+    &quot;source&quot;: &quot;https://commons.wikimedia.org/...&quot;
+  }
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">404 NOT_FOUND</span></p></article><article class="ep" id="t-4"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/places</code><span class="acc a-adm">JWT admin</span></div><h4>Tambah tempat</h4><p>Menambah tempat baru ke katalog. Tempat yang ditambah admin langsung bertanda <code>verified</code>.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Ya</td><td>3 sampai 60 karakter: huruf kecil, angka, tanda hubung</td></tr><tr><td><code>name</code></td><td>string</td><td>Ya</td><td>2 sampai 120 karakter</td></tr><tr><td><code>lat, lon</code></td><td>number</td><td>Ya</td><td>Derajat desimal</td></tr><tr><td><code>region_code</code></td><td>string</td><td>Ya</td><td>Kode kecamatan Kemendagri <code>PP.KK.CC</code></td></tr><tr><td><code>category</code></td><td>string</td><td>Ya</td><td>Huruf kecil dan tanda hubung</td></tr><tr><td><code>opening_hours</code></td><td>object</td><td>Ya</td><td>Tujuh hari <code>mon</code> sampai <code>sun</code>, isi <code>[&quot;HH:MM&quot;,&quot;HH:MM&quot;]</code> atau <code>null</code> (tutup)</td></tr><tr><td><code>default_visit_min</code></td><td>integer</td><td>Ya</td><td>5 sampai 720 menit</td></tr><tr><td><code>outdoor</code></td><td>boolean</td><td>Ya</td><td></td></tr><tr><td><code>photo</code></td><td>object</td><td>Tidak</td><td><code>url</code> wajib https, <code>credit</code>, <code>license</code>, <code>source</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/places \
+  -H &quot;Authorization: Bearer $TOKEN&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;id&quot;: &quot;museum-konperensi-asia-afrika&quot;, &quot;name&quot;: &quot;Museum Konperensi Asia Afrika&quot;, &quot;lat&quot;: -6.9213, &quot;lon&quot;: 107.6094, &quot;region_code&quot;: &quot;32.73.12&quot;, &quot;category&quot;: &quot;museum&quot;, &quot;opening_hours&quot;: {&quot;mon&quot;: null, &quot;tue&quot;: [&quot;08:00&quot;, &quot;16:00&quot;], &quot;wed&quot;: [&quot;08:00&quot;, &quot;16:00&quot;], &quot;thu&quot;: [&quot;08:00&quot;, &quot;16:00&quot;], &quot;fri&quot;: [&quot;08:00&quot;, &quot;16:00&quot;], &quot;sat&quot;: [&quot;09:00&quot;, &quot;16:00&quot;], &quot;sun&quot;: [&quot;09:00&quot;, &quot;16:00&quot;]}, &quot;default_visit_min&quot;: 60, &quot;outdoor&quot;: false}&#x27;</code></pre></div><h5>Contoh respons</h5><p>201 Created, isi objek Place yang baru dibuat.</p><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 UNAUTHORIZED</span> <span class="ecode">403 FORBIDDEN</span> <span class="ecode">400 PLACE_EXISTS</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-5"><div class="ep-head"><span class="m m-patch">PATCH</span><code class="path">/places/{place_id}</code><span class="acc a-adm">JWT admin</span></div><h4>Ubah data tempat</h4><p>Ubah sebagian field. Kirim hanya field yang berubah. Bisa dipakai untuk menambah atau mengganti foto.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>place_id</code></td><td>string</td><td>ID tempat</td></tr></tbody></table></div><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td>(semua field POST kecuali id)</td><td></td><td>Tidak</td><td>Minimal satu field</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X PATCH https://bertigasamatitut.stei.fun/api/places/curug-dago \
+  -H &quot;Authorization: Bearer $TOKEN&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;default_visit_min&quot;: 75}&#x27;</code></pre></div><h5>Contoh respons</h5><p>200 OK, isi objek Place setelah diubah.</p><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 UNAUTHORIZED</span> <span class="ecode">403 FORBIDDEN</span> <span class="ecode">404 NOT_FOUND</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article></section><section id="c-rute-cuaca"><h2>Cluster Rute & Cuaca</h2><p>Prakiraan cuaca harian dari Open-Meteo dan estimasi jarak, waktu tempuh, serta garis rute dari OSRM. Hasil disimpan 30 menit, jadi panggilan berulang cepat.</p><article class="ep" id="t-6"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/weather</code><span class="acc a-pub">Publik</span></div><h4>Prakiraan cuaca</h4><p>Satu tanggal mengembalikan satu objek Weather. Dengan <code>end_date</code>, hasilnya <code>{&quot;days&quot;: [Weather, ...]}</code>. Tanggal valid: hari ini sampai 15 hari ke depan (WIB).</p><h5>Parameter query</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>lat</code></td><td>number</td><td>Ya</td><td>-90 sampai 90</td></tr><tr><td><code>lon</code></td><td>number</td><td>Ya</td><td>-180 sampai 180</td></tr><tr><td><code>date</code></td><td>string</td><td>Ya</td><td>YYYY-MM-DD</td></tr><tr><td><code>end_date</code></td><td>string</td><td>Tidak</td><td>YYYY-MM-DD, tidak boleh sebelum <code>date</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl &quot;https://bertigasamatitut.stei.fun/api/weather?lat=-6.8656&amp;lon=107.6156&amp;date=2026-12-05&quot; \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;lat&quot;: -6.8656,
+  &quot;lon&quot;: 107.6156,
+  &quot;date&quot;: &quot;2026-12-05&quot;,
+  &quot;precipitation_probability&quot;: 80,
+  &quot;precipitation_mm&quot;: 12.4,
+  &quot;temp_min&quot;: 19.2,
+  &quot;temp_max&quot;: 27.8,
+  &quot;weather_code&quot;: 61,
+  &quot;fetched_at&quot;: &quot;2026-12-01T08:00:00+07:00&quot;,
+  &quot;source&quot;: &quot;open-meteo&quot;
+}</code></pre></div><h5>Rentang beberapa hari</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl &quot;https://bertigasamatitut.stei.fun/api/weather?lat=-6.8656&amp;lon=107.6156&amp;date=2026-12-05&amp;end_date=2026-12-07&quot; \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;days&quot;: [
+    {
+      &quot;date&quot;: &quot;2026-12-05&quot;,
+      &quot;...&quot;: &quot;...&quot;
+    },
+    {
+      &quot;date&quot;: &quot;2026-12-06&quot;,
+      &quot;...&quot;: &quot;...&quot;
+    },
+    {
+      &quot;date&quot;: &quot;2026-12-07&quot;,
+      &quot;...&quot;: &quot;...&quot;
+    }
+  ]
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">422 DATE_OUT_OF_RANGE</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-7"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/route/estimate</code><span class="acc a-pub">Publik</span></div><h4>Estimasi rute dua titik</h4><p>Memakai POST karena titik dikirim di body. Kalau OSRM gagal, layanan tetap menjawab dengan perkiraan garis lurus dan <code>source</code> bernilai <code>estimate</code>.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>from</code></td><td>object</td><td>Ya</td><td><code>{&quot;lat&quot;: ..., &quot;lon&quot;: ...}</code></td></tr><tr><td><code>to</code></td><td>object</td><td>Ya</td><td>Sama seperti <code>from</code></td></tr><tr><td><code>mode</code></td><td>string</td><td>Tidak</td><td><code>driving</code> (bawaan) atau <code>walking</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/route/estimate \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;from&quot;: {&quot;lat&quot;: -6.8656, &quot;lon&quot;: 107.6156}, &quot;to&quot;: {&quot;lat&quot;: -6.9007, &quot;lon&quot;: 107.6215}, &quot;mode&quot;: &quot;driving&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;distance_m&quot;: 4210,
+  &quot;duration_s&quot;: 720,
+  &quot;geometry&quot;: [
+    [
+      107.6156,
+      -6.8656
+    ],
+    [
+      107.6172,
+      -6.8811
+    ],
+    [
+      107.6215,
+      -6.9007
+    ]
+  ],
+  &quot;source&quot;: &quot;osrm&quot;,
+  &quot;distance_km&quot;: 4.2,
+  &quot;duration_min&quot;: 12
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">422 VALIDATION_ERROR</span></p></article></section><section id="c-template"><h2>Cluster Template</h2><p>Rencana perjalanan siap pakai yang dibagikan pengguna. Isinya hanya urutan tempat, tanpa data pribadi.</p><article class="ep" id="t-8"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/templates</code><span class="acc a-pub">Publik</span></div><h4>Daftar template</h4><p>Template terbaru di atas.</p><h5>Parameter query</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>place_id</code></td><td>string</td><td>Tidak</td><td>Hanya template yang memuat tempat ini</td></tr><tr><td><code>days</code></td><td>integer</td><td>Tidak</td><td>1 sampai 7</td></tr><tr><td><code>page</code></td><td>integer</td><td>Tidak</td><td>Bawaan 1</td></tr><tr><td><code>limit</code></td><td>integer</td><td>Tidak</td><td>Bawaan 20, maksimal 100</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl &quot;https://bertigasamatitut.stei.fun/api/templates?place_id=curug-dago&quot; \
+  -H &quot;X-API-Key: $BOLANG_API_KEY&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;a1b2c3d4e5f6&quot;,
+      &quot;source_itinerary_id&quot;: &quot;9f8e7d6c5b4a&quot;,
+      &quot;days&quot;: 1,
+      &quot;place_ids&quot;: [
+        &quot;museum-geologi&quot;,
+        &quot;curug-dago&quot;
+      ],
+      &quot;places&quot;: [
+        {
+          &quot;id&quot;: &quot;museum-geologi&quot;,
+          &quot;name&quot;: &quot;Museum Geologi&quot;
+        },
+        {
+          &quot;id&quot;: &quot;curug-dago&quot;,
+          &quot;name&quot;: &quot;Curug Dago&quot;
+        }
+      ],
+      &quot;featured&quot;: false,
+      &quot;partner_label&quot;: null,
+      &quot;created_at&quot;: &quot;2026-11-28T14:02:11+07:00&quot;
+    }
+  ],
+  &quot;page&quot;: 1,
+  &quot;total&quot;: 1
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-9"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/itineraries/{id}/share</code><span class="acc a-jwt">JWT pemilik</span></div><h4>Bagikan itinerary jadi template</h4><p>Hanya itinerary berstatus <code>selesai</code> yang bisa dibagikan. Memanggil dua kali tidak membuat template ganda.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>ID itinerary</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/itineraries/9f8e7d6c5b4a/share \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><p>201 Created, isi objek Template.</p><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">400 NOT_FINISHED</span> <span class="ecode">403 FORBIDDEN</span> <span class="ecode">404 NOT_FOUND</span></p></article></section><section id="c-akun"><h2>Cluster Akun</h2><p>Daftar, masuk, dan profil pengguna. Token JWT berlaku 1 jam.</p><article class="ep" id="t-10"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/auth/register</code><span class="acc a-pub">Publik</span></div><h4>Daftar akun</h4><p>Akun baru selalu berperan <code>user</code>.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>email</code></td><td>string</td><td>Ya</td><td>Format email</td></tr><tr><td><code>password</code></td><td>string</td><td>Ya</td><td>8 sampai 72 karakter</td></tr><tr><td><code>name</code></td><td>string</td><td>Tidak</td><td>Maksimal 80 karakter</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/auth/register \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;email&quot;: &quot;kamu@contoh.id&quot;, &quot;password&quot;: &quot;rahasia123&quot;, &quot;name&quot;: &quot;Kamu&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: 7,
+  &quot;email&quot;: &quot;kamu@contoh.id&quot;,
+  &quot;name&quot;: &quot;Kamu&quot;,
+  &quot;role&quot;: &quot;user&quot;
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">400 EMAIL_TAKEN</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-11"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/auth/login</code><span class="acc a-pub">Publik</span></div><h4>Masuk</h4><p>Menghasilkan JWT. Simpan <code>token</code>, lalu kirim sebagai <code>Authorization: Bearer &lt;token&gt;</code>.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>email</code></td><td>string</td><td>Ya</td><td></td></tr><tr><td><code>password</code></td><td>string</td><td>Ya</td><td></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/auth/login \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;email&quot;: &quot;demo@bolang.id&quot;, &quot;password&quot;: &quot;bolang2026&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;token&quot;: &quot;eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...&quot;,
+  &quot;token_type&quot;: &quot;Bearer&quot;,
+  &quot;expires_in&quot;: 3600,
+  &quot;user&quot;: {
+    &quot;id&quot;: 2,
+    &quot;email&quot;: &quot;demo@bolang.id&quot;,
+    &quot;name&quot;: &quot;Pengguna Demo&quot;,
+    &quot;role&quot;: &quot;user&quot;
+  }
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 INVALID_CREDENTIALS</span></p></article><article class="ep" id="t-12"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/auth/me</code><span class="acc a-jwt">JWT</span></div><h4>Profil pemilik token</h4><p>Data akun dari token yang dikirim.</p><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/auth/me \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: 2,
+  &quot;email&quot;: &quot;demo@bolang.id&quot;,
+  &quot;name&quot;: &quot;Pengguna Demo&quot;,
+  &quot;role&quot;: &quot;user&quot;
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 UNAUTHORIZED</span> <span class="ecode">401 TOKEN_EXPIRED</span></p></article></section><section id="c-itinerary"><h2>Cluster Itinerary</h2><p>Menyusun rencana 1 sampai 7 hari: urutan tempat, jam tiba yang masuk jam buka, waktu tempuh, cuaca, dan peringatan hujan. Data pribadi, hanya pemilik yang bisa membaca dan mengubah.</p><article class="ep" id="t-13"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/itineraries</code><span class="acc a-jwt">JWT</span></div><h4>Susun itinerary</h4><p>Urutan dipilih otomatis dari tempat terdekat. Tempat yang tidak muat masuk ke <code>unscheduled</code> dengan alasan <code>CLOSED_ON_DAY</code>, <code>OUTSIDE_OPENING_HOURS</code>, atau <code>DAY_LIMIT_EXCEEDED</code>.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>place_ids</code></td><td>array of string</td><td>Ya</td><td>1 sampai 30 ID tempat, tidak boleh berulang</td></tr><tr><td><code>start_point</code></td><td>object</td><td>Ya</td><td>Titik awal <code>{&quot;lat&quot;, &quot;lon&quot;}</code></td></tr><tr><td><code>start_date</code></td><td>string</td><td>Ya</td><td>YYYY-MM-DD, tidak boleh di masa lalu</td></tr><tr><td><code>days</code></td><td>integer</td><td>Tidak</td><td>1 sampai 7, bawaan 1</td></tr><tr><td><code>travel_mode</code></td><td>string</td><td>Tidak</td><td><code>driving</code> atau <code>walking</code></td></tr><tr><td><code>day_start</code></td><td>string</td><td>Tidak</td><td>Jam mulai, bawaan <code>08:00</code></td></tr><tr><td><code>max_hours</code></td><td>integer</td><td>Tidak</td><td>1 sampai 12 jam per hari, bawaan 10</td></tr><tr><td><code>visit_min</code></td><td>object</td><td>Tidak</td><td>Ubah lama kunjungan per tempat, misalnya <code>{&quot;curug-dago&quot;: 45}</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/itineraries \
+  -H &quot;Authorization: Bearer $TOKEN&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;place_ids&quot;: [&quot;curug-dago&quot;, &quot;museum-geologi&quot;], &quot;start_point&quot;: {&quot;lat&quot;: -6.9211, &quot;lon&quot;: 107.6094}, &quot;start_date&quot;: &quot;2026-12-05&quot;, &quot;days&quot;: 1, &quot;travel_mode&quot;: &quot;driving&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: &quot;9f8e7d6c5b4a&quot;,
+  &quot;owner_id&quot;: 2,
+  &quot;status&quot;: &quot;draft&quot;,
+  &quot;start_point&quot;: {
+    &quot;lat&quot;: -6.9211,
+    &quot;lon&quot;: 107.6094
+  },
+  &quot;start_date&quot;: &quot;2026-12-05&quot;,
+  &quot;days&quot;: 1,
+  &quot;travel_mode&quot;: &quot;driving&quot;,
+  &quot;day_start&quot;: &quot;08:00&quot;,
+  &quot;max_hours&quot;: 10,
+  &quot;visit_min&quot;: {},
+  &quot;order&quot;: [
+    &quot;museum-geologi&quot;,
+    &quot;curug-dago&quot;
+  ],
+  &quot;locked&quot;: [],
+  &quot;needs_refresh&quot;: false,
+  &quot;day_plans&quot;: [
+    {
+      &quot;date&quot;: &quot;2026-12-05&quot;,
+      &quot;weather&quot;: {
+        &quot;lat&quot;: -6.8656,
+        &quot;lon&quot;: 107.6156,
+        &quot;date&quot;: &quot;2026-12-05&quot;,
+        &quot;precipitation_probability&quot;: 80,
+        &quot;precipitation_mm&quot;: 12.4,
+        &quot;temp_min&quot;: 19.2,
+        &quot;temp_max&quot;: 27.8,
+        &quot;weather_code&quot;: 61,
+        &quot;fetched_at&quot;: &quot;2026-12-01T08:00:00+07:00&quot;,
+        &quot;source&quot;: &quot;open-meteo&quot;
+      },
+      &quot;stops&quot;: [
+        {
+          &quot;place_snapshot&quot;: {
+            &quot;id&quot;: &quot;museum-geologi&quot;,
+            &quot;name&quot;: &quot;Museum Geologi&quot;,
+            &quot;lat&quot;: -6.8655593,
+            &quot;lon&quot;: 107.6156121,
+            &quot;region_code&quot;: &quot;32.73.02&quot;,
+            &quot;category&quot;: &quot;air-terjun&quot;,
+            &quot;outdoor&quot;: false,
+            &quot;opening_hours&quot;: {
+              &quot;mon&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;tue&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;wed&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;thu&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;fri&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;sat&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ],
+              &quot;sun&quot;: [
+                &quot;08:00&quot;,
+                &quot;17:00&quot;
+              ]
+            },
+            &quot;default_visit_min&quot;: 60,
+            &quot;captured_at&quot;: &quot;2026-12-01T08:30:00+07:00&quot;,
+            &quot;...&quot;: &quot;...&quot;
+          },
+          &quot;arrival_time&quot;: &quot;08:14&quot;,
+          &quot;start_time&quot;: &quot;08:14&quot;,
+          &quot;departure_time&quot;: &quot;09:44&quot;,
+          &quot;wait_min&quot;: 0,
+          &quot;visit_min&quot;: 90,
+          &quot;locked&quot;: false
+        },
+        {
+          &quot;place_snapshot&quot;: {
+            &quot;id&quot;: &quot;curug-dago&quot;,
+            &quot;name&quot;: &quot;Curug Dago&quot;,
+            &quot;outdoor&quot;: true,
+            &quot;...&quot;: &quot;...&quot;
+          },
+          &quot;arrival_time&quot;: &quot;09:56&quot;,
+          &quot;start_time&quot;: &quot;09:56&quot;,
+          &quot;departure_time&quot;: &quot;10:56&quot;,
+          &quot;wait_min&quot;: 0,
+          &quot;visit_min&quot;: 60,
+          &quot;locked&quot;: false
+        }
+      ],
+      &quot;legs&quot;: [
+        {
+          &quot;from&quot;: &quot;start&quot;,
+          &quot;to&quot;: &quot;museum-geologi&quot;,
+          &quot;distance_m&quot;: 3120,
+          &quot;duration_s&quot;: 840,
+          &quot;geometry&quot;: [
+            [
+              107.6094,
+              -6.9211
+            ],
+            [
+              &quot;...&quot;
+            ]
+          ],
+          &quot;source&quot;: &quot;osrm&quot;
+        },
+        {
+          &quot;from&quot;: &quot;museum-geologi&quot;,
+          &quot;to&quot;: &quot;curug-dago&quot;,
+          &quot;distance_m&quot;: 4210,
+          &quot;duration_s&quot;: 720,
+          &quot;geometry&quot;: [
+            [
+              &quot;...&quot;
+            ]
+          ],
+          &quot;source&quot;: &quot;osrm&quot;
+        }
+      ],
+      &quot;warnings&quot;: [
+        {
+          &quot;code&quot;: &quot;RAIN_RISK&quot;,
+          &quot;place_id&quot;: &quot;curug-dago&quot;,
+          &quot;message&quot;: &quot;Peluang hujan 80% di tempat ruang terbuka.&quot;,
+          &quot;alternatives&quot;: [
+            {
+              &quot;place_id&quot;: &quot;museum-geologi&quot;,
+              &quot;name&quot;: &quot;Museum Geologi&quot;,
+              &quot;distance_km&quot;: 4.1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  &quot;unscheduled&quot;: [],
+  &quot;created_at&quot;: &quot;2026-12-01T08:30:00+07:00&quot;,
+  &quot;updated_at&quot;: &quot;2026-12-01T08:30:00+07:00&quot;
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 UNAUTHORIZED</span> <span class="ecode">404 PLACE_NOT_FOUND</span> <span class="ecode">422 DATE_OUT_OF_RANGE</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-14"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/itineraries</code><span class="acc a-jwt">JWT</span></div><h4>Daftar itinerary sendiri</h4><p>Ringkasan itinerary milik pemilik token, terbaru di atas.</p><h5>Parameter query</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>page</code></td><td>integer</td><td>Tidak</td><td>Bawaan 1</td></tr><tr><td><code>limit</code></td><td>integer</td><td>Tidak</td><td>Bawaan 20, maksimal 100</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/itineraries \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;9f8e7d6c5b4a&quot;,
+      &quot;status&quot;: &quot;draft&quot;,
+      &quot;start_date&quot;: &quot;2026-12-05&quot;,
+      &quot;days&quot;: 1,
+      &quot;created_at&quot;: &quot;2026-12-01T08:30:00+07:00&quot;
+    }
+  ],
+  &quot;page&quot;: 1,
+  &quot;total&quot;: 1
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">401 UNAUTHORIZED</span></p></article><article class="ep" id="t-15"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/itineraries/{id}</code><span class="acc a-jwt">JWT pemilik</span></div><h4>Detail itinerary</h4><p>Objek Itinerary lengkap. <code>needs_refresh</code> bernilai <code>true</code> kalau data tempat di katalog sudah berubah sejak jadwal disusun.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>ID itinerary</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/itineraries/9f8e7d6c5b4a \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><p>200 OK, isi objek Itinerary.</p><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">403 FORBIDDEN</span> <span class="ecode">404 NOT_FOUND</span></p></article><article class="ep" id="t-16"><div class="ep-head"><span class="m m-patch">PATCH</span><code class="path">/itineraries/{id}</code><span class="acc a-jwt">JWT pemilik</span></div><h4>Ubah itinerary</h4><p>Jadwal dihitung ulang setiap urutan, kunci, atau lama kunjungan berubah.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>ID itinerary</td></tr></tbody></table></div><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>order</code></td><td>array of string</td><td>Tidak</td><td>Urutan baru, harus berisi semua tempat itinerary</td></tr><tr><td><code>locked</code></td><td>array of string</td><td>Tidak</td><td>Tempat yang posisinya dikunci saat diurutkan ulang</td></tr><tr><td><code>visit_min</code></td><td>object</td><td>Tidak</td><td>Ubah lama kunjungan per tempat</td></tr><tr><td><code>status</code></td><td>string</td><td>Tidak</td><td><code>draft</code> atau <code>selesai</code></td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X PATCH https://bertigasamatitut.stei.fun/api/itineraries/9f8e7d6c5b4a \
+  -H &quot;Authorization: Bearer $TOKEN&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;order&quot;: [&quot;museum-geologi&quot;, &quot;curug-dago&quot;], &quot;status&quot;: &quot;selesai&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><p>200 OK, isi objek Itinerary setelah diubah.</p><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">422 INVALID_ORDER</span> <span class="ecode">403 FORBIDDEN</span> <span class="ecode">404 NOT_FOUND</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article></section><section id="c-admin"><h2>Cluster Admin</h2><p>Mengelola API key untuk layanan lain. Khusus akun berperan admin.</p><article class="ep" id="t-17"><div class="ep-head"><span class="m m-post">POST</span><code class="path">/admin/api-keys</code><span class="acc a-adm">JWT admin</span></div><h4>Buat API key</h4><p>Nilai key hanya ditampilkan sekali. Di server, key disimpan sebagai hash SHA-256.</p><h5>Body JSON</h5><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>name</code></td><td>string</td><td>Ya</td><td>Nama layanan, 2 sampai 40 karakter huruf kecil dan tanda hubung</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X POST https://bertigasamatitut.stei.fun/api/admin/api-keys \
+  -H &quot;Authorization: Bearer $TOKEN&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;name&quot;: &quot;layanan-kuliner&quot;}&#x27;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: 3,
+  &quot;name&quot;: &quot;layanan-kuliner&quot;,
+  &quot;api_key&quot;: &quot;jr_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&quot;,
+  &quot;note&quot;: &quot;Simpan sekarang. Key hanya ditampilkan sekali dan disimpan sebagai hash.&quot;
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">403 FORBIDDEN</span> <span class="ecode">422 VALIDATION_ERROR</span></p></article><article class="ep" id="t-18"><div class="ep-head"><span class="m m-get">GET</span><code class="path">/admin/api-keys</code><span class="acc a-adm">JWT admin</span></div><h4>Daftar API key</h4><p>Daftar key tanpa nilai rahasianya.</p><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl https://bertigasamatitut.stei.fun/api/admin/api-keys \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: 3,
+      &quot;name&quot;: &quot;layanan-kuliner&quot;,
+      &quot;prefix&quot;: &quot;jr_xxxx&quot;,
+      &quot;active&quot;: true,
+      &quot;created_at&quot;: &quot;2026-12-01T09:00:00+07:00&quot;,
+      &quot;last_used_at&quot;: &quot;2026-12-01T09:15:42+07:00&quot;
+    }
+  ],
+  &quot;page&quot;: 1,
+  &quot;total&quot;: 1
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">403 FORBIDDEN</span></p></article><article class="ep" id="t-19"><div class="ep-head"><span class="m m-delete">DELETE</span><code class="path">/admin/api-keys/{key_id}</code><span class="acc a-adm">JWT admin</span></div><h4>Cabut API key</h4><p>Key yang dicabut langsung ditolak dengan <code>401 INVALID_API_KEY</code>.</p><h5>Parameter path</h5><div class="tw"><table class=""><thead><tr><th>Nama</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>key_id</code></td><td>integer</td><td>ID key</td></tr></tbody></table></div><h5>Contoh permintaan</h5><div class="code"><div class="code-bar"><span>bash</span><button class="copy" type="button">Salin</button></div><pre><code>curl -X DELETE https://bertigasamatitut.stei.fun/api/admin/api-keys/3 \
+  -H &quot;Authorization: Bearer $TOKEN&quot;</code></pre></div><h5>Contoh respons</h5><div class="code"><div class="code-bar"><span>json</span><button class="copy" type="button">Salin</button></div><pre><code>{
+  &quot;id&quot;: 3,
+  &quot;active&quot;: false
+}</code></pre></div><h5>Kemungkinan error</h5><p class="errs"><span class="ecode">403 FORBIDDEN</span> <span class="ecode">404 NOT_FOUND</span></p></article></section><section id="kelas"><h2>Kelas pokok</h2><p>Kelas pokok adalah bentuk data yang dikembalikan API.</p><h3 id="k-place">Place</h3><p>Satu tempat di Katalog Tempat.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>ID unik, huruf kecil dan tanda hubung</td></tr><tr><td><code>name</code></td><td>string</td><td>Nama tempat</td></tr><tr><td><code>lat, lon</code></td><td>number</td><td>Koordinat derajat desimal (WGS84)</td></tr><tr><td><code>region_code</code></td><td>string</td><td>Kode kecamatan Kemendagri <code>PP.KK.CC</code>, misalnya <code>32.73.02</code></td></tr><tr><td><code>category</code></td><td>string</td><td>Misalnya <code>museum</code>, <code>taman</code>, <code>air-terjun</code>, <code>gunung</code></td></tr><tr><td><code>opening_hours</code></td><td>object | null</td><td>Kunci <code>mon</code> sampai <code>sun</code>, nilai <code>[buka, tutup]</code> atau <code>null</code> (tutup)</td></tr><tr><td><code>default_visit_min</code></td><td>integer</td><td>Lama kunjungan biasa, menit</td></tr><tr><td><code>outdoor</code></td><td>boolean</td><td><code>true</code> = ruang terbuka, terpengaruh cuaca</td></tr><tr><td><code>verified</code></td><td>boolean</td><td>Sudah dicek admin</td></tr><tr><td><code>photo</code></td><td>Photo | null</td><td><code>url</code> (https), <code>credit</code>, <code>license</code>, <code>source</code></td></tr><tr><td><code>updated_at</code></td><td>string</td><td>Waktu terakhir diubah, ISO 8601 WIB</td></tr></tbody></table></div><h3 id="k-weather">Weather</h3><p>Prakiraan cuaca satu hari di satu titik.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>lat, lon</code></td><td>number</td><td>Titik yang diminta</td></tr><tr><td><code>date</code></td><td>string</td><td>YYYY-MM-DD</td></tr><tr><td><code>precipitation_probability</code></td><td>integer | null</td><td>Peluang hujan maksimum, persen. Bolang memakai batas 70% untuk peringatan hujan</td></tr><tr><td><code>precipitation_mm</code></td><td>number</td><td>Total curah hujan, mm</td></tr><tr><td><code>temp_min, temp_max</code></td><td>number</td><td>Suhu, °C</td></tr><tr><td><code>weather_code</code></td><td>integer</td><td>Kode cuaca <a href="https://open-meteo.com/en/docs">WMO</a>, misalnya 0 cerah, 61 hujan ringan</td></tr><tr><td><code>fetched_at</code></td><td>string</td><td>Waktu data diambil dari Open-Meteo</td></tr><tr><td><code>source</code></td><td>string</td><td><code>open-meteo</code> atau <code>cache</code></td></tr></tbody></table></div><h3 id="k-route">Route</h3><p>Estimasi perjalanan antara dua titik. Juga dipakai sebagai <code>legs</code> di Itinerary.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>distance_m, distance_km</code></td><td>number</td><td>Jarak</td></tr><tr><td><code>duration_s, duration_min</code></td><td>number</td><td>Waktu tempuh</td></tr><tr><td><code>geometry</code></td><td>array</td><td>Garis rute, tiap titik <code>[lon, lat]</code> (urutan GeoJSON)</td></tr><tr><td><code>source</code></td><td>string</td><td><code>osrm</code>, <code>cache</code>, atau <code>estimate</code> (garis lurus)</td></tr></tbody></table></div><h3 id="k-template">Template</h3><p>Rencana siap pakai yang dibagikan pengguna.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td></td></tr><tr><td><code>source_itinerary_id</code></td><td>string</td><td>Itinerary asal</td></tr><tr><td><code>days</code></td><td>integer</td><td>1 sampai 7</td></tr><tr><td><code>place_ids</code></td><td>array of string</td><td>Urutan kunjungan</td></tr><tr><td><code>places</code></td><td>array</td><td><code>id</code> dan <code>name</code> tiap tempat</td></tr><tr><td><code>featured</code></td><td>boolean</td><td>Template pilihan</td></tr><tr><td><code>partner_label</code></td><td>string | null</td><td>Label mitra</td></tr><tr><td><code>created_at</code></td><td>string</td><td></td></tr></tbody></table></div><h3 id="k-itinerary">Itinerary</h3><p>Rencana N hari milik satu pengguna.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id, owner_id, status</code></td><td></td><td><code>status</code>: <code>draft</code> atau <code>selesai</code></td></tr><tr><td><code>start_point, start_date, days, travel_mode, day_start, max_hours, visit_min</code></td><td></td><td>Parameter saat disusun</td></tr><tr><td><code>order, locked</code></td><td>array of string</td><td>Urutan tempat dan tempat yang dikunci</td></tr><tr><td><code>needs_refresh</code></td><td>boolean</td><td>Data tempat di katalog berubah sejak disusun</td></tr><tr><td><code>day_plans[]</code></td><td>array</td><td><code>date</code>, <code>weather</code>, <code>stops</code>, <code>legs</code>, <code>warnings</code> per hari</td></tr><tr><td><code>day_plans[].stops[]</code></td><td>array</td><td><code>place_snapshot</code>, <code>arrival_time</code>, <code>start_time</code>, <code>departure_time</code>, <code>wait_min</code>, <code>visit_min</code>, <code>locked</code></td></tr><tr><td><code>day_plans[].warnings[]</code></td><td>array</td><td><code>RAIN_RISK</code> (dengan <code>alternatives</code>) atau <code>WEATHER_UNAVAILABLE</code></td></tr><tr><td><code>unscheduled[]</code></td><td>array</td><td><code>place_id</code>, <code>name</code>, <code>reason</code>, <code>message</code></td></tr></tbody></table></div><h3 id="k-user">User & ApiKey</h3><p>Data akun dan API key.</p><div class="tw"><table class=""><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><b>User</b></td><td>object</td><td><code>id</code>, <code>email</code>, <code>name</code>, <code>role</code> (<code>user</code> atau <code>admin</code>)</td></tr><tr><td><b>ApiKey</b></td><td>object</td><td><code>id</code>, <code>name</code>, <code>prefix</code>, <code>active</code>, <code>created_at</code>, <code>last_used_at</code></td></tr></tbody></table></div></section><section id="error"><h2>Kode error</h2>
+<p>Semua error berbentuk <code>{&quot;error&quot;: &quot;KODE&quot;, &quot;message&quot;: &quot;...&quot;}</code>.</p>
+<div class="tw"><table class=""><thead><tr><th>HTTP</th><th>error</th><th>Penyebab</th><th>Yang sebaiknya dilakukan</th></tr></thead><tbody><tr><td>400</td><td><code>EMAIL_TAKEN</code></td><td>Email sudah terdaftar</td><td>Pakai email lain atau login</td></tr><tr><td>400</td><td><code>PLACE_EXISTS</code></td><td>ID tempat sudah dipakai</td><td>Pakai ID lain</td></tr><tr><td>400</td><td><code>NOT_FINISHED</code></td><td>Itinerary belum berstatus selesai saat dibagikan</td><td>Ubah status dulu</td></tr><tr><td>401</td><td><code>INVALID_API_KEY</code></td><td>X-API-Key salah atau sudah dicabut</td><td>Minta key baru</td></tr><tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>Token tidak ada atau tidak valid</td><td>Login lalu kirim header Authorization</td></tr><tr><td>401</td><td><code>TOKEN_EXPIRED</code></td><td>Token lewat 1 jam</td><td>Login ulang</td></tr><tr><td>401</td><td><code>INVALID_CREDENTIALS</code></td><td>Email atau password salah</td><td>Periksa kembali</td></tr><tr><td>403</td><td><code>FORBIDDEN</code></td><td>Bukan admin, atau bukan pemilik itinerary</td><td>Jangan diulang</td></tr><tr><td>404</td><td><code>NOT_FOUND</code></td><td>ID atau path tidak ada</td><td>Periksa ID dan path</td></tr><tr><td>404</td><td><code>PLACE_NOT_FOUND</code></td><td>Ada place_ids yang tidak ada di katalog</td><td>Ambil ID dari GET /places</td></tr><tr><td>405</td><td><code>METHOD_NOT_ALLOWED</code></td><td>Method salah untuk path ini</td><td>Lihat daftar task</td></tr><tr><td>422</td><td><code>VALIDATION_ERROR</code></td><td>Parameter salah format atau kurang</td><td>Baca message, isinya nama field yang salah</td></tr><tr><td>422</td><td><code>DATE_OUT_OF_RANGE</code></td><td>Tanggal di luar rentang yang didukung</td><td>Cuaca: hari ini sampai 15 hari ke depan</td></tr><tr><td>422</td><td><code>INVALID_ORDER</code></td><td>order tidak berisi semua tempat itinerary</td><td>Kirim urutan lengkap</td></tr><tr><td>429</td><td><code>RATE_LIMITED</code></td><td>Lebih dari 60 permintaan per menit</td><td>Tunggu 60 detik</td></tr><tr><td>502, 503, 530</td><td></td><td>Server atau tunnel sedang mati</td><td>Sembunyikan fitur dari Bolang, coba lagi nanti</td></tr></tbody></table></div>
+</section><section id="tips"><h2>Kuota & tips integrasi</h2>
+<ul class="tips">
+<li><b>Kuota 60 permintaan per menit</b> per API key (atau per IP kalau tanpa key). Lewat batas, respons
+<code>429 RATE_LIMITED</code>. Tunggu 60 detik lalu coba lagi.</li>
+<li><b>Pasang timeout 10 detik</b> dan anggap Bolang opsional. Kalau gagal, sembunyikan bagian cuaca atau rute saja.</li>
+<li><b>Simpan hasil di sisi kalian.</b> Cuaca cukup 30 menit, data tempat bisa sehari.</li>
+<li><b>Pakai <code>end_date</code></b> untuk cuaca beberapa hari dalam satu permintaan.</li>
+<li><b>Cocokkan wilayah dengan <code>region_code</code>.</b> Formatnya kode kecamatan Kemendagri, jadi bisa disamakan
+dengan data wilayah kalian.</li>
+<li><b>Urutan koordinat di <code>geometry</code> adalah <code>[lon, lat]</code>.</b> Leaflet dan Google Maps memakai
+<code>[lat, lon]</code>, jadi tukar dulu.</li>
+<li><b>Perhatikan <code>source</code>.</b> Nilai <code>estimate</code> berarti OSRM sedang gagal dan rute hanya perkiraan.</li>
+</ul>
+</section><section id="contoh-kode"><h2>Contoh kode</h2><div class="code"><div class="code-bar"><span>javascript (Node 18+)</span><button class="copy" type="button">Salin</button></div><pre><code>const BASE = &quot;https://bertigasamatitut.stei.fun/api&quot;;
+const headers = { &quot;X-API-Key&quot;: process.env.BOLANG_API_KEY, Accept: &quot;application/json&quot; };
+
+async function bolang(path, params = {}) {
+  const url = `${BASE}${path}?${new URLSearchParams(params)}`;
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`${body.error}: ${body.message}`);
+  return body;
+}
+
+// Cuaca 3 hari di Curug Dago
+const cuaca = await bolang(&quot;/weather&quot;, { lat: -6.8656, lon: 107.6156, date: &quot;2026-12-05&quot;, end_date: &quot;2026-12-07&quot; });
+const hujan = cuaca.days.filter((d) =&gt; d.precipitation_probability &gt;= 70);</code></pre></div><div class="code"><div class="code-bar"><span>python (requests)</span><button class="copy" type="button">Salin</button></div><pre><code>import os
+import requests
+
+BASE = &quot;https://bertigasamatitut.stei.fun/api&quot;
+HEADERS = {&quot;X-API-Key&quot;: os.environ[&quot;BOLANG_API_KEY&quot;]}
+
+def bolang(path, **params):
+    r = requests.get(f&quot;{BASE}{path}&quot;, headers=HEADERS, timeout=10,
+                     params={k: v for k, v in params.items() if v is not None})
+    body = r.json()
+    if not r.ok:
+        raise RuntimeError(f&quot;{body[&#x27;error&#x27;]}: {body[&#x27;message&#x27;]}&quot;)
+    return body
+
+tempat = bolang(&quot;/places&quot;, region_code=&quot;32.73&quot;, outdoor=&quot;true&quot;, limit=100)[&quot;data&quot;]
+rute = requests.post(f&quot;{BASE}/route/estimate&quot;, headers=HEADERS, timeout=10, json={
+    &quot;from&quot;: {&quot;lat&quot;: -6.8656, &quot;lon&quot;: 107.6156}, &quot;to&quot;: {&quot;lat&quot;: -6.9007, &quot;lon&quot;: 107.6215}, &quot;mode&quot;: &quot;driving&quot;}).json()</code></pre></div></section><section id="kontak"><h2>Kontak & perubahan</h2>
+<div class="tw"><table class="kv"><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Kontak</td><td>Muthia Ariesta Anggraeni (18224045), backend</td></tr><tr><td>Minta API key / lapor masalah</td><td>Hubungi kontak di atas lewat grup kelas atau pesan pribadi</td></tr><tr><td>Kebijakan perubahan</td><td>Perubahan yang memutus kontrak diumumkan dulu dan ditandai kenaikan versi di <code>/health</code></td></tr></tbody></table></div>
+<div class="tw"><table class=""><thead><tr><th>Versi</th><th>Perubahan</th></tr></thead><tbody><tr><td>1.1.0</td><td>Field <code>photo</code> di Place, <code>PATCH /places/{place_id}</code>, <code>geometry</code> di Route, cuaca dengan <code>end_date</code></td></tr><tr><td>1.0.0</td><td>Rilis pertama: akun, katalog, itinerary, rute, cuaca, template, API key</td></tr></tbody></table></div>
+</section>
+<footer>Bolang API v1.1.0 · Kelompok Bertiga Sama Titut · II3160 Teknologi Sistem Terintegrasi, ITB</footer>
+</main></div><script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{
+ const t=b.closest('.code').querySelector('code').innerText;
+ navigator.clipboard.writeText(t).then(()=>{b.textContent='Tersalin';setTimeout(()=>b.textContent='Salin',1500)})}));
+const aside=document.querySelector('aside'),menu=document.querySelector('.menu');
+menu.addEventListener('click',()=>aside.classList.toggle('open'));
+aside.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>aside.classList.remove('open')));
+const links=[...aside.querySelectorAll('a.n1')];
+const obs=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){links.forEach(l=>l.classList.toggle('on',l.hash==='#'+en.target.id))}}),{rootMargin:'-10% 0px -80% 0px'});
+document.querySelectorAll('main section').forEach(s=>obs.observe(s));
+</script></body></html>

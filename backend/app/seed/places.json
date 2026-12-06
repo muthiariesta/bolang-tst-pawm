@@ -7,17 +7,44 @@
     "region_code": "32.13.29",
     "category": "gunung",
     "opening_hours": {
-      "mon": ["08:00", "17:00"],
-      "tue": ["08:00", "17:00"],
-      "wed": ["08:00", "17:00"],
-      "thu": ["08:00", "17:00"],
-      "fri": ["08:00", "17:00"],
-      "sat": ["08:00", "17:00"],
-      "sun": ["08:00", "17:00"]
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
     },
     "default_visit_min": 90,
     "outdoor": true,
-    "verified": true
+    "verified": true,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Pesona_Kawah_Gunung_Tangkuban_Parahu.jpg/1280px-Pesona_Kawah_Gunung_Tangkuban_Parahu.jpg",
+      "credit": "Galeri ega / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pesona_Kawah_Gunung_Tangkuban_Parahu.jpg"
+    }
   },
   {
     "id": "orchid-forest-cikole",
@@ -27,17 +54,44 @@
     "region_code": "32.17.01",
     "category": "taman",
     "opening_hours": {
-      "mon": ["10:00", "18:00"],
-      "tue": ["10:00", "18:00"],
-      "wed": ["10:00", "18:00"],
-      "thu": ["10:00", "18:00"],
-      "fri": ["09:00", "18:00"],
-      "sat": ["08:00", "19:00"],
-      "sun": ["08:00", "19:00"]
+      "mon": [
+        "10:00",
+        "18:00"
+      ],
+      "tue": [
+        "10:00",
+        "18:00"
+      ],
+      "wed": [
+        "10:00",
+        "18:00"
+      ],
+      "thu": [
+        "10:00",
+        "18:00"
+      ],
+      "fri": [
+        "09:00",
+        "18:00"
+      ],
+      "sat": [
+        "08:00",
+        "19:00"
+      ],
+      "sun": [
+        "08:00",
+        "19:00"
+      ]
     },
     "default_visit_min": 120,
     "outdoor": true,
-    "verified": true
+    "verified": true,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Taman_Orchid_Forest%2C_Cikole%2C_Lembang_Bandung.jpg/1280px-Taman_Orchid_Forest%2C_Cikole%2C_Lembang_Bandung.jpg",
+      "credit": "OsamaAbdillah / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Taman_Orchid_Forest,_Cikole,_Lembang_Bandung.jpg"
+    }
   },
   {
     "id": "curug-dago",
@@ -47,17 +101,44 @@
     "region_code": "32.73.02",
     "category": "air-terjun",
     "opening_hours": {
-      "mon": ["08:00", "17:00"],
-      "tue": ["08:00", "17:00"],
-      "wed": ["08:00", "17:00"],
-      "thu": ["08:00", "17:00"],
-      "fri": ["08:00", "17:00"],
-      "sat": ["08:00", "17:00"],
-      "sun": ["08:00", "17:00"]
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
     },
     "default_visit_min": 60,
     "outdoor": true,
-    "verified": true
+    "verified": true,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Curug_Dago_3.jpg/1280px-Curug_Dago_3.jpg",
+      "credit": "Pijri Paijar / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Curug_Dago_3.jpg"
+    }
   },
   {
     "id": "museum-geologi",
@@ -67,17 +148,41 @@
     "region_code": "32.73.18",
     "category": "museum",
     "opening_hours": {
-      "mon": ["09:00", "15:00"],
-      "tue": ["09:00", "15:00"],
-      "wed": ["09:00", "15:00"],
-      "thu": ["09:00", "15:00"],
+      "mon": [
+        "09:00",
+        "15:00"
+      ],
+      "tue": [
+        "09:00",
+        "15:00"
+      ],
+      "wed": [
+        "09:00",
+        "15:00"
+      ],
+      "thu": [
+        "09:00",
+        "15:00"
+      ],
       "fri": null,
-      "sat": ["09:00", "14:00"],
-      "sun": ["09:00", "14:00"]
+      "sat": [
+        "09:00",
+        "14:00"
+      ],
+      "sun": [
+        "09:00",
+        "14:00"
+      ]
     },
     "default_visit_min": 90,
     "outdoor": false,
-    "verified": true
+    "verified": true,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Bandung%2C_Museum_Geologi.jpg/1280px-Bandung%2C_Museum_Geologi.jpg",
+      "credit": "KemejaAmir8876 / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Bandung,_Museum_Geologi.jpg"
+    }
   },
   {
     "id": "trans-studio-bandung",
@@ -87,16 +192,2246 @@
     "region_code": "32.73.12",
     "category": "tempat-hiburan",
     "opening_hours": {
-      "mon": ["10:00", "17:00"],
-      "tue": ["10:00", "17:00"],
-      "wed": ["10:00", "17:00"],
-      "thu": ["10:00", "17:00"],
-      "fri": ["10:00", "17:00"],
-      "sat": ["10:00", "17:00"],
-      "sun": ["10:00", "17:00"]
+      "mon": [
+        "10:00",
+        "17:00"
+      ],
+      "tue": [
+        "10:00",
+        "17:00"
+      ],
+      "wed": [
+        "10:00",
+        "17:00"
+      ],
+      "thu": [
+        "10:00",
+        "17:00"
+      ],
+      "fri": [
+        "10:00",
+        "17:00"
+      ],
+      "sat": [
+        "10:00",
+        "17:00"
+      ],
+      "sun": [
+        "10:00",
+        "17:00"
+      ]
     },
     "default_visit_min": 240,
     "outdoor": false,
-    "verified": true
+    "verified": true,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Transtudio_bandung_-_panoramio.jpg/1280px-Transtudio_bandung_-_panoramio.jpg",
+      "credit": "gunawan ione / Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Transtudio_bandung_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "gedung-sate",
+    "name": "Gedung Sate",
+    "lat": -6.902477,
+    "lon": 107.618782,
+    "region_code": "32.73.09",
+    "category": "sejarah",
+    "opening_hours": {
+      "mon": [
+        "09:30",
+        "16:00"
+      ],
+      "tue": [
+        "09:30",
+        "16:00"
+      ],
+      "wed": [
+        "09:30",
+        "16:00"
+      ],
+      "thu": [
+        "09:30",
+        "16:00"
+      ],
+      "fri": [
+        "09:30",
+        "16:00"
+      ],
+      "sat": [
+        "09:30",
+        "16:00"
+      ],
+      "sun": null
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Gedung_Sate_Bandung.jpg/1280px-Gedung_Sate_Bandung.jpg",
+      "credit": "Gunawan Kartapranata / Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Gedung_Sate_Bandung.jpg"
+    }
+  },
+  {
+    "id": "alun-alun-bandung",
+    "name": "Alun-Alun Bandung",
+    "lat": -6.92197,
+    "lon": 107.60694,
+    "region_code": "32.73.11",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:00"
+      ],
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": [
+        "08:00",
+        "16:00"
+      ],
+      "sun": [
+        "08:00",
+        "16:00"
+      ]
+    },
+    "default_visit_min": 45,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Alun_-_Alun_Bandung_Masjid_Raya_Bandung.jpg/1280px-Alun_-_Alun_Bandung_Masjid_Raya_Bandung.jpg",
+      "credit": "Nuroni / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Alun_-_Alun_Bandung_Masjid_Raya_Bandung.jpg"
+    }
+  },
+  {
+    "id": "masjid-raya-bandung",
+    "name": "Masjid Raya Bandung",
+    "lat": -6.9216,
+    "lon": 107.6066,
+    "region_code": "32.73.11",
+    "category": "religi",
+    "opening_hours": {
+      "mon": [
+        "05:00",
+        "22:00"
+      ],
+      "tue": [
+        "05:00",
+        "22:00"
+      ],
+      "wed": [
+        "05:00",
+        "22:00"
+      ],
+      "thu": [
+        "05:00",
+        "22:00"
+      ],
+      "fri": [
+        "05:00",
+        "22:00"
+      ],
+      "sat": [
+        "05:00",
+        "22:00"
+      ],
+      "sun": [
+        "05:00",
+        "22:00"
+      ]
+    },
+    "default_visit_min": 45,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Masjid_Raya_Bandung_menara_dua_sisi.jpg/1280px-Masjid_Raya_Bandung_menara_dua_sisi.jpg",
+      "credit": "Rhmtdns / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Masjid_Raya_Bandung_menara_dua_sisi.jpg"
+    }
+  },
+  {
+    "id": "jalan-braga",
+    "name": "Jalan Braga",
+    "lat": -6.9175,
+    "lon": 107.6094,
+    "region_code": "32.73.19",
+    "category": "kawasan-wisata",
+    "opening_hours": {
+      "mon": [
+        "00:00",
+        "23:59"
+      ],
+      "tue": [
+        "00:00",
+        "23:59"
+      ],
+      "wed": [
+        "00:00",
+        "23:59"
+      ],
+      "thu": [
+        "00:00",
+        "23:59"
+      ],
+      "fri": [
+        "00:00",
+        "23:59"
+      ],
+      "sat": [
+        "00:00",
+        "23:59"
+      ],
+      "sun": [
+        "00:00",
+        "23:59"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Braga_Street_2023.jpg/1280px-Braga_Street_2023.jpg",
+      "credit": "Mhatopzz / Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Braga_Street_2023.jpg"
+    }
+  },
+  {
+    "id": "cikapundung-riverspot",
+    "name": "Cikapundung Riverspot",
+    "lat": -6.92,
+    "lon": 107.6097,
+    "region_code": "32.73.19",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "00:00",
+        "23:59"
+      ],
+      "tue": [
+        "00:00",
+        "23:59"
+      ],
+      "wed": [
+        "00:00",
+        "23:59"
+      ],
+      "thu": [
+        "00:00",
+        "23:59"
+      ],
+      "fri": [
+        "00:00",
+        "23:59"
+      ],
+      "sat": [
+        "00:00",
+        "23:59"
+      ],
+      "sun": [
+        "00:00",
+        "23:59"
+      ]
+    },
+    "default_visit_min": 30,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Sungai_Cikapundung%2C_Jl._Braga%2C_Bandung_-_panoramio.jpg/1280px-Sungai_Cikapundung%2C_Jl._Braga%2C_Bandung_-_panoramio.jpg",
+      "credit": "Devitapra / Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sungai_Cikapundung,_Jl._Braga,_Bandung_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "taman-balai-kota-bandung",
+    "name": "Taman Balai Kota Bandung",
+    "lat": -6.9115,
+    "lon": 107.6094,
+    "region_code": "32.73.19",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "00:00",
+        "23:59"
+      ],
+      "tue": [
+        "00:00",
+        "23:59"
+      ],
+      "wed": [
+        "00:00",
+        "23:59"
+      ],
+      "thu": [
+        "00:00",
+        "23:59"
+      ],
+      "fri": [
+        "00:00",
+        "23:59"
+      ],
+      "sat": [
+        "00:00",
+        "23:59"
+      ],
+      "sun": [
+        "00:00",
+        "23:59"
+      ]
+    },
+    "default_visit_min": 30,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Taman_Balai_Kota_Bandung.jpg/1280px-Taman_Balai_Kota_Bandung.jpg",
+      "credit": "A2613 / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Taman_Balai_Kota_Bandung.jpg"
+    }
+  },
+  {
+    "id": "museum-kota-bandung",
+    "name": "Museum Kota Bandung",
+    "lat": -6.91,
+    "lon": 107.6097,
+    "region_code": "32.73.19",
+    "category": "museum",
+    "opening_hours": {
+      "mon": null,
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": [
+        "08:00",
+        "16:00"
+      ],
+      "sun": [
+        "08:00",
+        "16:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Tampak_Luar_Museum_Kota_Bandung_%28Desember_2024%29_01.jpg/1280px-Tampak_Luar_Museum_Kota_Bandung_%28Desember_2024%29_01.jpg",
+      "credit": "Medelam / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tampak_Luar_Museum_Kota_Bandung_(Desember_2024)_01.jpg"
+    }
+  },
+  {
+    "id": "gedung-indonesia-menggugat",
+    "name": "Gedung Indonesia Menggugat",
+    "lat": -6.9165,
+    "lon": 107.6132,
+    "region_code": "32.73.19",
+    "category": "sejarah",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:00"
+      ],
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": null,
+      "sun": null
+    },
+    "default_visit_min": 45,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Gedung_Indonesia_Menggugat.jpg/1280px-Gedung_Indonesia_Menggugat.jpg",
+      "credit": "Pijri Paijar / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Gedung_Indonesia_Menggugat.jpg"
+    }
+  },
+  {
+    "id": "museum-mandala-wangsit-siliwangi",
+    "name": "Museum Mandala Wangsit Siliwangi",
+    "lat": -6.9157,
+    "lon": 107.6113,
+    "region_code": "32.73.19",
+    "category": "museum",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "14:30"
+      ],
+      "tue": [
+        "08:00",
+        "14:30"
+      ],
+      "wed": [
+        "08:00",
+        "14:30"
+      ],
+      "thu": [
+        "08:00",
+        "14:30"
+      ],
+      "fri": [
+        "08:00",
+        "14:30"
+      ],
+      "sat": null,
+      "sun": null
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Museum_Mandala_Wangsit_Siliwangi.JPG",
+      "credit": "TiraSadiyah / Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Museum_Mandala_Wangsit_Siliwangi.JPG"
+    }
+  },
+  {
+    "id": "taman-lalu-lintas",
+    "name": "Taman Lalu Lintas Ade Irma Suryani",
+    "lat": -6.9104,
+    "lon": 107.6158,
+    "region_code": "32.73.19",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "15:00"
+      ],
+      "tue": [
+        "08:00",
+        "15:00"
+      ],
+      "wed": [
+        "08:00",
+        "15:00"
+      ],
+      "thu": [
+        "08:00",
+        "15:00"
+      ],
+      "fri": null,
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Lokomotif_Bima_Kunting_1_di_Taman_Lalu_Lintas_Bandung_2018.png",
+      "credit": "Mang Aboy Satria YouTube channel / Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Lokomotif_Bima_Kunting_1_di_Taman_Lalu_Lintas_Bandung_2018.png"
+    }
+  },
+  {
+    "id": "museum-pos-indonesia",
+    "name": "Museum Pos Indonesia",
+    "lat": -6.9024,
+    "lon": 107.6201,
+    "region_code": "32.73.09",
+    "category": "museum",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "15:00"
+      ],
+      "tue": [
+        "09:00",
+        "15:00"
+      ],
+      "wed": [
+        "09:00",
+        "15:00"
+      ],
+      "thu": [
+        "09:00",
+        "15:00"
+      ],
+      "fri": [
+        "09:00",
+        "15:00"
+      ],
+      "sat": [
+        "09:00",
+        "13:00"
+      ],
+      "sun": null
+    },
+    "default_visit_min": 45,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Museum_Pos_Indonesia_Bandung.jpg/1280px-Museum_Pos_Indonesia_Bandung.jpg",
+      "credit": "SunDawn / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Museum_Pos_Indonesia_Bandung.jpg"
+    }
+  },
+  {
+    "id": "taman-lansia",
+    "name": "Taman Lansia",
+    "lat": -6.904,
+    "lon": 107.6235,
+    "region_code": "32.73.09",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "06:00",
+        "21:00"
+      ],
+      "tue": [
+        "06:00",
+        "21:00"
+      ],
+      "wed": [
+        "06:00",
+        "21:00"
+      ],
+      "thu": [
+        "06:00",
+        "21:00"
+      ],
+      "fri": [
+        "06:00",
+        "21:00"
+      ],
+      "sat": [
+        "06:00",
+        "21:00"
+      ],
+      "sun": [
+        "06:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 30,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "taman-pustaka-bunga",
+    "name": "Taman Pustaka Bunga",
+    "lat": -6.9058,
+    "lon": 107.6262,
+    "region_code": "32.73.09",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:30"
+      ],
+      "tue": [
+        "08:00",
+        "16:30"
+      ],
+      "wed": [
+        "08:00",
+        "16:30"
+      ],
+      "thu": [
+        "08:00",
+        "16:30"
+      ],
+      "fri": [
+        "08:00",
+        "16:30"
+      ],
+      "sat": [
+        "08:00",
+        "16:30"
+      ],
+      "sun": [
+        "08:00",
+        "16:30"
+      ]
+    },
+    "default_visit_min": 30,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "taman-film",
+    "name": "Taman Film",
+    "lat": -6.8995,
+    "lon": 107.6087,
+    "region_code": "32.73.09",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "00:00",
+        "23:59"
+      ],
+      "tue": [
+        "00:00",
+        "23:59"
+      ],
+      "wed": [
+        "00:00",
+        "23:59"
+      ],
+      "thu": [
+        "00:00",
+        "23:59"
+      ],
+      "fri": [
+        "00:00",
+        "23:59"
+      ],
+      "sat": [
+        "00:00",
+        "23:59"
+      ],
+      "sun": [
+        "00:00",
+        "23:59"
+      ]
+    },
+    "default_visit_min": 30,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "monumen-perjuangan-jawa-barat",
+    "name": "Monumen Perjuangan Rakyat Jawa Barat",
+    "lat": -6.8934,
+    "lon": 107.6185,
+    "region_code": "32.73.02",
+    "category": "sejarah",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:00"
+      ],
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": [
+        "08:00",
+        "14:00"
+      ],
+      "sun": null
+    },
+    "default_visit_min": 60,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Monumen_Perjuangan_Rakyat_Jawa_Barat_03.jpg/1280px-Monumen_Perjuangan_Rakyat_Jawa_Barat_03.jpg",
+      "credit": "RiskiAndikaS / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Monumen_Perjuangan_Rakyat_Jawa_Barat_03.jpg"
+    }
+  },
+  {
+    "id": "hutan-kota-babakan-siliwangi",
+    "name": "Hutan Kota Babakan Siliwangi",
+    "lat": -6.8848,
+    "lon": 107.6086,
+    "region_code": "32.73.02",
+    "category": "hutan",
+    "opening_hours": {
+      "mon": [
+        "06:00",
+        "18:00"
+      ],
+      "tue": [
+        "06:00",
+        "18:00"
+      ],
+      "wed": [
+        "06:00",
+        "18:00"
+      ],
+      "thu": [
+        "06:00",
+        "18:00"
+      ],
+      "fri": [
+        "06:00",
+        "18:00"
+      ],
+      "sat": [
+        "06:00",
+        "18:00"
+      ],
+      "sun": [
+        "06:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Babakan_Siliwangi_2.jpg/1280px-Babakan_Siliwangi_2.jpg",
+      "credit": "Pijri Paijar / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Babakan_Siliwangi_2.jpg"
+    }
+  },
+  {
+    "id": "cihampelas-walk",
+    "name": "Cihampelas Walk",
+    "lat": -6.8938,
+    "lon": 107.6046,
+    "region_code": "32.73.02",
+    "category": "belanja",
+    "opening_hours": {
+      "mon": [
+        "10:00",
+        "22:00"
+      ],
+      "tue": [
+        "10:00",
+        "22:00"
+      ],
+      "wed": [
+        "10:00",
+        "22:00"
+      ],
+      "thu": [
+        "10:00",
+        "22:00"
+      ],
+      "fri": [
+        "10:00",
+        "22:00"
+      ],
+      "sat": [
+        "10:00",
+        "22:00"
+      ],
+      "sun": [
+        "10:00",
+        "22:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cihampelas_Walk_-_panoramio.jpg/1280px-Cihampelas_Walk_-_panoramio.jpg",
+      "credit": "Vebra / Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Cihampelas_Walk_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "teras-cihampelas",
+    "name": "Teras Cihampelas",
+    "lat": -6.8965,
+    "lon": 107.6049,
+    "region_code": "32.73.02",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "21:00"
+      ],
+      "tue": [
+        "07:00",
+        "21:00"
+      ],
+      "wed": [
+        "07:00",
+        "21:00"
+      ],
+      "thu": [
+        "07:00",
+        "21:00"
+      ],
+      "fri": [
+        "07:00",
+        "21:00"
+      ],
+      "sat": [
+        "07:00",
+        "21:00"
+      ],
+      "sun": [
+        "07:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 45,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "paris-van-java",
+    "name": "Paris Van Java",
+    "lat": -6.8891,
+    "lon": 107.5961,
+    "region_code": "32.73.07",
+    "category": "belanja",
+    "opening_hours": {
+      "mon": [
+        "10:00",
+        "22:00"
+      ],
+      "tue": [
+        "10:00",
+        "22:00"
+      ],
+      "wed": [
+        "10:00",
+        "22:00"
+      ],
+      "thu": [
+        "10:00",
+        "22:00"
+      ],
+      "fri": [
+        "10:00",
+        "22:00"
+      ],
+      "sat": [
+        "10:00",
+        "22:00"
+      ],
+      "sun": [
+        "10:00",
+        "22:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sightseeing_in_Paris_Van_Java_-_panoramio.jpg",
+      "credit": "JS Barry / Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sightseeing_in_Paris_Van_Java_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "pasar-baru-trade-center",
+    "name": "Pasar Baru Trade Center",
+    "lat": -6.9178,
+    "lon": 107.6036,
+    "region_code": "32.73.05",
+    "category": "belanja",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "17:00"
+      ],
+      "tue": [
+        "09:00",
+        "17:00"
+      ],
+      "wed": [
+        "09:00",
+        "17:00"
+      ],
+      "thu": [
+        "09:00",
+        "17:00"
+      ],
+      "fri": [
+        "09:00",
+        "17:00"
+      ],
+      "sat": [
+        "09:00",
+        "17:00"
+      ],
+      "sun": [
+        "09:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Pasar_Baru%2C_Otista%2C_Kota_Bandung_-_panoramio.jpg/1280px-Pasar_Baru%2C_Otista%2C_Kota_Bandung_-_panoramio.jpg",
+      "credit": "Devitapra / Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pasar_Baru,_Otista,_Kota_Bandung_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "museum-sri-baduga",
+    "name": "Museum Sri Baduga",
+    "lat": -6.9375,
+    "lon": 107.6034,
+    "region_code": "32.73.10",
+    "category": "museum",
+    "opening_hours": {
+      "mon": null,
+      "tue": [
+        "08:00",
+        "15:00"
+      ],
+      "wed": [
+        "08:00",
+        "15:00"
+      ],
+      "thu": [
+        "08:00",
+        "15:00"
+      ],
+      "fri": [
+        "08:00",
+        "15:00"
+      ],
+      "sat": [
+        "08:00",
+        "14:00"
+      ],
+      "sun": [
+        "08:00",
+        "14:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Sri_Baduga_Museum.JPG/1280px-Sri_Baduga_Museum.JPG",
+      "credit": "Rochelimit / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sri_Baduga_Museum.JPG"
+    }
+  },
+  {
+    "id": "monumen-bandung-lautan-api",
+    "name": "Monumen Bandung Lautan Api (Tegallega)",
+    "lat": -6.9395,
+    "lon": 107.606,
+    "region_code": "32.73.11",
+    "category": "sejarah",
+    "opening_hours": {
+      "mon": [
+        "06:00",
+        "21:00"
+      ],
+      "tue": [
+        "06:00",
+        "21:00"
+      ],
+      "wed": [
+        "06:00",
+        "21:00"
+      ],
+      "thu": [
+        "06:00",
+        "21:00"
+      ],
+      "fri": [
+        "06:00",
+        "21:00"
+      ],
+      "sat": [
+        "06:00",
+        "21:00"
+      ],
+      "sun": [
+        "06:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 45,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "saung-angklung-udjo",
+    "name": "Saung Angklung Udjo",
+    "lat": -6.8977,
+    "lon": 107.6545,
+    "region_code": "32.73.14",
+    "category": "budaya",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "18:00"
+      ],
+      "tue": [
+        "09:00",
+        "18:00"
+      ],
+      "wed": [
+        "09:00",
+        "18:00"
+      ],
+      "thu": [
+        "09:00",
+        "18:00"
+      ],
+      "fri": [
+        "09:00",
+        "18:00"
+      ],
+      "sat": [
+        "09:00",
+        "18:00"
+      ],
+      "sun": [
+        "09:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Pertunjukan_Angklung_di_Saung_Angklung_Udjo.jpg/1280px-Pertunjukan_Angklung_di_Saung_Angklung_Udjo.jpg",
+      "credit": "Irhanz / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pertunjukan_Angklung_di_Saung_Angklung_Udjo.jpg"
+    }
+  },
+  {
+    "id": "kiara-artha-park",
+    "name": "Kiara Artha Park",
+    "lat": -6.9133,
+    "lon": 107.6413,
+    "region_code": "32.73.12",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "21:00"
+      ],
+      "tue": [
+        "07:00",
+        "21:00"
+      ],
+      "wed": [
+        "07:00",
+        "21:00"
+      ],
+      "thu": [
+        "07:00",
+        "21:00"
+      ],
+      "fri": [
+        "07:00",
+        "21:00"
+      ],
+      "sat": [
+        "07:00",
+        "21:00"
+      ],
+      "sun": [
+        "07:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "masjid-al-jabbar",
+    "name": "Masjid Raya Al Jabbar",
+    "lat": -6.9539,
+    "lon": 107.6958,
+    "region_code": "32.73.27",
+    "category": "religi",
+    "opening_hours": {
+      "mon": [
+        "04:00",
+        "21:00"
+      ],
+      "tue": [
+        "04:00",
+        "21:00"
+      ],
+      "wed": [
+        "04:00",
+        "21:00"
+      ],
+      "thu": [
+        "04:00",
+        "21:00"
+      ],
+      "fri": [
+        "04:00",
+        "21:00"
+      ],
+      "sat": [
+        "04:00",
+        "21:00"
+      ],
+      "sun": [
+        "04:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Masjid_Raya_Al_Jabbar_50.jpg/1280px-Masjid_Raya_Al_Jabbar_50.jpg",
+      "credit": "Cep Budhi Darma / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Masjid_Raya_Al_Jabbar_50.jpg"
+    }
+  },
+  {
+    "id": "museum-pendidikan-nasional",
+    "name": "Museum Pendidikan Nasional UPI",
+    "lat": -6.8607,
+    "lon": 107.5936,
+    "region_code": "32.73.01",
+    "category": "museum",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "15:00"
+      ],
+      "tue": [
+        "08:00",
+        "15:00"
+      ],
+      "wed": [
+        "08:00",
+        "15:00"
+      ],
+      "thu": [
+        "08:00",
+        "15:00"
+      ],
+      "fri": [
+        "08:00",
+        "15:00"
+      ],
+      "sat": null,
+      "sun": null
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tampak_Museum_Pendidikan_Nasional_UPI_pada_tahun_2025.jpg/1280px-Tampak_Museum_Pendidikan_Nasional_UPI_pada_tahun_2025.jpg",
+      "credit": "hetrizxxcputra_ / Wikimedia Commons",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tampak_Museum_Pendidikan_Nasional_UPI_pada_tahun_2025.jpg"
+    }
+  },
+  {
+    "id": "tahura-djuanda",
+    "name": "Taman Hutan Raya Ir. H. Djuanda",
+    "lat": -6.8564,
+    "lon": 107.631,
+    "region_code": "32.04.06",
+    "category": "hutan",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/RUSA_di_TAHURA_JUANDA_BANDUNG.jpg/1280px-RUSA_di_TAHURA_JUANDA_BANDUNG.jpg",
+      "credit": "Nuryahya64 / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:RUSA_di_TAHURA_JUANDA_BANDUNG.jpg"
+    }
+  },
+  {
+    "id": "selasar-sunaryo",
+    "name": "Selasar Sunaryo Art Space",
+    "lat": -6.8557,
+    "lon": 107.6247,
+    "region_code": "32.04.06",
+    "category": "galeri",
+    "opening_hours": {
+      "mon": null,
+      "tue": [
+        "10:00",
+        "17:00"
+      ],
+      "wed": [
+        "10:00",
+        "17:00"
+      ],
+      "thu": [
+        "10:00",
+        "17:00"
+      ],
+      "fri": [
+        "10:00",
+        "17:00"
+      ],
+      "sat": [
+        "10:00",
+        "17:00"
+      ],
+      "sun": [
+        "10:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": false,
+    "verified": false
+  },
+  {
+    "id": "tebing-keraton",
+    "name": "Tebing Keraton",
+    "lat": -6.8338,
+    "lon": 107.6633,
+    "region_code": "32.04.06",
+    "category": "panorama",
+    "opening_hours": {
+      "mon": [
+        "05:00",
+        "17:00"
+      ],
+      "tue": [
+        "05:00",
+        "17:00"
+      ],
+      "wed": [
+        "05:00",
+        "17:00"
+      ],
+      "thu": [
+        "05:00",
+        "17:00"
+      ],
+      "fri": [
+        "05:00",
+        "17:00"
+      ],
+      "sat": [
+        "05:00",
+        "17:00"
+      ],
+      "sun": [
+        "05:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Tebing_Keraton_05.jpg/1280px-Tebing_Keraton_05.jpg",
+      "credit": "Cep Budhi Darma / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tebing_Keraton_05.jpg"
+    }
+  },
+  {
+    "id": "kawah-putih",
+    "name": "Kawah Putih",
+    "lat": -7.1662,
+    "lon": 107.4021,
+    "region_code": "32.04.40",
+    "category": "kawah",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Kawah_Putih_in_Bandung.jpg/1280px-Kawah_Putih_in_Bandung.jpg",
+      "credit": "Gilangsmntr / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Kawah_Putih_in_Bandung.jpg"
+    }
+  },
+  {
+    "id": "situ-patenggang",
+    "name": "Situ Patenggang",
+    "lat": -7.167,
+    "lon": 107.358,
+    "region_code": "32.04.40",
+    "category": "danau",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Boats_at_Situ_Patenggang_Lake%2C_2014-08-21.jpg/1280px-Boats_at_Situ_Patenggang_Lake%2C_2014-08-21.jpg",
+      "credit": "Crisco 1492 / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Boats_at_Situ_Patenggang_Lake,_2014-08-21.jpg"
+    }
+  },
+  {
+    "id": "ranca-upas",
+    "name": "Ranca Upas",
+    "lat": -7.1395,
+    "lon": 107.393,
+    "region_code": "32.04.40",
+    "category": "taman",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "18:00"
+      ],
+      "tue": [
+        "07:00",
+        "18:00"
+      ],
+      "wed": [
+        "07:00",
+        "18:00"
+      ],
+      "thu": [
+        "07:00",
+        "18:00"
+      ],
+      "fri": [
+        "07:00",
+        "18:00"
+      ],
+      "sat": [
+        "07:00",
+        "18:00"
+      ],
+      "sun": [
+        "07:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Sunrise_at_Ranca_Upas_Bandung.jpg/1280px-Sunrise_at_Ranca_Upas_Bandung.jpg",
+      "credit": "Nursa Sherli Yoanita / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sunrise_at_Ranca_Upas_Bandung.jpg"
+    }
+  },
+  {
+    "id": "pemandian-cimanggu",
+    "name": "Pemandian Air Panas Cimanggu",
+    "lat": -7.133,
+    "lon": 107.4025,
+    "region_code": "32.04.40",
+    "category": "pemandian-air-panas",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "20:00"
+      ],
+      "tue": [
+        "07:00",
+        "20:00"
+      ],
+      "wed": [
+        "07:00",
+        "20:00"
+      ],
+      "thu": [
+        "07:00",
+        "20:00"
+      ],
+      "fri": [
+        "07:00",
+        "20:00"
+      ],
+      "sat": [
+        "07:00",
+        "20:00"
+      ],
+      "sun": [
+        "07:00",
+        "20:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "situ-cileunca",
+    "name": "Situ Cileunca",
+    "lat": -7.1983,
+    "lon": 107.5448,
+    "region_code": "32.04.15",
+    "category": "danau",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 120,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Situ_cileunca_-_panoramio.jpg/1280px-Situ_cileunca_-_panoramio.jpg",
+      "credit": "kharistama / Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Situ_cileunca_-_panoramio.jpg"
+    }
+  },
+  {
+    "id": "situ-cisanti",
+    "name": "Situ Cisanti",
+    "lat": -7.2081,
+    "lon": 107.6566,
+    "region_code": "32.04.31",
+    "category": "danau",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/70/Situ_Cisanti_2.jpg",
+      "credit": "Mira wida wulan / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Situ_Cisanti_2.jpg"
+    }
+  },
+  {
+    "id": "dago-dream-park",
+    "name": "Dago Dream Park",
+    "lat": -6.835,
+    "lon": 107.6142,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "18:00"
+      ],
+      "sun": [
+        "08:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "observatorium-bosscha",
+    "name": "Observatorium Bosscha",
+    "lat": -6.8248,
+    "lon": 107.6159,
+    "region_code": "32.17.01",
+    "category": "wisata-edukasi",
+    "opening_hours": {
+      "mon": null,
+      "tue": null,
+      "wed": null,
+      "thu": null,
+      "fri": null,
+      "sat": [
+        "09:00",
+        "13:00"
+      ],
+      "sun": null
+    },
+    "default_visit_min": 90,
+    "outdoor": false,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/ed/Bosscha_Observatory.jpg",
+      "credit": "Bosscha Observatory / Wikimedia Commons",
+      "license": "Public domain",
+      "source": "https://commons.wikimedia.org/wiki/File:Bosscha_Observatory.jpg"
+    }
+  },
+  {
+    "id": "floating-market-lembang",
+    "name": "Floating Market Lembang",
+    "lat": -6.8188,
+    "lon": 107.6181,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "17:00"
+      ],
+      "tue": [
+        "09:00",
+        "17:00"
+      ],
+      "wed": [
+        "09:00",
+        "17:00"
+      ],
+      "thu": [
+        "09:00",
+        "17:00"
+      ],
+      "fri": [
+        "09:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "18:00"
+      ],
+      "sun": [
+        "08:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/Floating_Market_Lembang_-_Boat_quarter_%2826852138640%29.jpg/1280px-Floating_Market_Lembang_-_Boat_quarter_%2826852138640%29.jpg",
+      "credit": "BxHxTxCx (using album) / Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Floating_Market_Lembang_-_Boat_quarter_(26852138640).jpg"
+    }
+  },
+  {
+    "id": "farmhouse-lembang",
+    "name": "Farmhouse Susu Lembang",
+    "lat": -6.8325,
+    "lon": 107.6056,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "20:00"
+      ],
+      "tue": [
+        "09:00",
+        "20:00"
+      ],
+      "wed": [
+        "09:00",
+        "20:00"
+      ],
+      "thu": [
+        "09:00",
+        "20:00"
+      ],
+      "fri": [
+        "09:00",
+        "20:00"
+      ],
+      "sat": [
+        "09:00",
+        "20:00"
+      ],
+      "sun": [
+        "09:00",
+        "20:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "de-ranch-lembang",
+    "name": "De'Ranch Lembang",
+    "lat": -6.8186,
+    "lon": 107.6253,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "lembang-park-zoo",
+    "name": "Lembang Park & Zoo",
+    "lat": -6.8158,
+    "lon": 107.6302,
+    "region_code": "32.17.01",
+    "category": "kebun-binatang",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "17:00"
+      ],
+      "tue": [
+        "09:00",
+        "17:00"
+      ],
+      "wed": [
+        "09:00",
+        "17:00"
+      ],
+      "thu": [
+        "09:00",
+        "17:00"
+      ],
+      "fri": [
+        "09:00",
+        "17:00"
+      ],
+      "sat": [
+        "09:00",
+        "17:00"
+      ],
+      "sun": [
+        "09:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "the-lodge-maribaya",
+    "name": "The Lodge Maribaya",
+    "lat": -6.8114,
+    "lon": 107.6548,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "18:00"
+      ],
+      "tue": [
+        "08:00",
+        "18:00"
+      ],
+      "wed": [
+        "08:00",
+        "18:00"
+      ],
+      "thu": [
+        "08:00",
+        "18:00"
+      ],
+      "fri": [
+        "08:00",
+        "18:00"
+      ],
+      "sat": [
+        "08:00",
+        "18:00"
+      ],
+      "sun": [
+        "08:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "maribaya-hot-spring",
+    "name": "Maribaya Natural Hot Spring Resort",
+    "lat": -6.8301,
+    "lon": 107.6575,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Air_Terjun_Curug_Omas_Maribaya_Lembang%2C10062017.jpg/1280px-Air_Terjun_Curug_Omas_Maribaya_Lembang%2C10062017.jpg",
+      "credit": "Aswaralif / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Air_Terjun_Curug_Omas_Maribaya_Lembang,10062017.jpg"
+    }
+  },
+  {
+    "id": "grafika-cikole",
+    "name": "Grafika Cikole",
+    "lat": -6.7905,
+    "lon": 107.6495,
+    "region_code": "32.17.01",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "21:00"
+      ],
+      "tue": [
+        "08:00",
+        "21:00"
+      ],
+      "wed": [
+        "08:00",
+        "21:00"
+      ],
+      "thu": [
+        "08:00",
+        "21:00"
+      ],
+      "fri": [
+        "08:00",
+        "21:00"
+      ],
+      "sat": [
+        "08:00",
+        "21:00"
+      ],
+      "sun": [
+        "08:00",
+        "21:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "dusun-bambu",
+    "name": "Dusun Bambu",
+    "lat": -6.7895,
+    "lon": 107.5777,
+    "region_code": "32.17.03",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "17:00"
+      ],
+      "tue": [
+        "09:00",
+        "17:00"
+      ],
+      "wed": [
+        "09:00",
+        "17:00"
+      ],
+      "thu": [
+        "09:00",
+        "17:00"
+      ],
+      "fri": [
+        "09:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "18:00"
+      ],
+      "sun": [
+        "08:00",
+        "18:00"
+      ]
+    },
+    "default_visit_min": 150,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Dusun_Bambu.jpg/1280px-Dusun_Bambu.jpg",
+      "credit": "A1phys / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Dusun_Bambu.jpg"
+    }
+  },
+  {
+    "id": "curug-cimahi",
+    "name": "Curug Cimahi",
+    "lat": -6.7996,
+    "lon": 107.5781,
+    "region_code": "32.17.03",
+    "category": "air-terjun",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "17:00"
+      ],
+      "tue": [
+        "08:00",
+        "17:00"
+      ],
+      "wed": [
+        "08:00",
+        "17:00"
+      ],
+      "thu": [
+        "08:00",
+        "17:00"
+      ],
+      "fri": [
+        "08:00",
+        "17:00"
+      ],
+      "sat": [
+        "08:00",
+        "17:00"
+      ],
+      "sun": [
+        "08:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Curug_Cimahi%2C_25-04-2015.jpg/1280px-Curug_Cimahi%2C_25-04-2015.jpg",
+      "credit": "Husni Mubarok / Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Curug_Cimahi,_25-04-2015.jpg"
+    }
+  },
+  {
+    "id": "wahoo-waterworld",
+    "name": "Wahoo Waterworld",
+    "lat": -6.858,
+    "lon": 107.489,
+    "region_code": "32.17.08",
+    "category": "taman-rekreasi",
+    "opening_hours": {
+      "mon": [
+        "09:00",
+        "17:00"
+      ],
+      "tue": [
+        "09:00",
+        "17:00"
+      ],
+      "wed": [
+        "09:00",
+        "17:00"
+      ],
+      "thu": [
+        "09:00",
+        "17:00"
+      ],
+      "fri": [
+        "09:00",
+        "17:00"
+      ],
+      "sat": [
+        "09:00",
+        "17:00"
+      ],
+      "sun": [
+        "09:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 240,
+    "outdoor": true,
+    "verified": false
+  },
+  {
+    "id": "situ-ciburuy",
+    "name": "Situ Ciburuy",
+    "lat": -6.8433,
+    "lon": 107.4497,
+    "region_code": "32.17.08",
+    "category": "danau",
+    "opening_hours": {
+      "mon": [
+        "07:00",
+        "17:00"
+      ],
+      "tue": [
+        "07:00",
+        "17:00"
+      ],
+      "wed": [
+        "07:00",
+        "17:00"
+      ],
+      "thu": [
+        "07:00",
+        "17:00"
+      ],
+      "fri": [
+        "07:00",
+        "17:00"
+      ],
+      "sat": [
+        "07:00",
+        "17:00"
+      ],
+      "sun": [
+        "07:00",
+        "17:00"
+      ]
+    },
+    "default_visit_min": 60,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/Situ_Ciburuy_scenery.jpg/1280px-Situ_Ciburuy_scenery.jpg",
+      "credit": "Serigalakampus / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Situ_Ciburuy_scenery.jpg"
+    }
+  },
+  {
+    "id": "gua-pawon",
+    "name": "Gua Pawon",
+    "lat": -6.8266,
+    "lon": 107.4362,
+    "region_code": "32.17.07",
+    "category": "gua",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:00"
+      ],
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": [
+        "08:00",
+        "16:00"
+      ],
+      "sun": [
+        "08:00",
+        "16:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Gua_Pawon.jpg/1280px-Gua_Pawon.jpg",
+      "credit": "Nuryahya64 / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Gua_Pawon.jpg"
+    }
+  },
+  {
+    "id": "kampung-adat-cireundeu",
+    "name": "Kampung Adat Cireundeu",
+    "lat": -6.9053,
+    "lon": 107.5219,
+    "region_code": "32.77.01",
+    "category": "budaya",
+    "opening_hours": {
+      "mon": [
+        "08:00",
+        "16:00"
+      ],
+      "tue": [
+        "08:00",
+        "16:00"
+      ],
+      "wed": [
+        "08:00",
+        "16:00"
+      ],
+      "thu": [
+        "08:00",
+        "16:00"
+      ],
+      "fri": [
+        "08:00",
+        "16:00"
+      ],
+      "sat": [
+        "08:00",
+        "16:00"
+      ],
+      "sun": [
+        "08:00",
+        "16:00"
+      ]
+    },
+    "default_visit_min": 90,
+    "outdoor": true,
+    "verified": false,
+    "photo": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Kampung_Adat_Cireundeu_-_05.jpg/1280px-Kampung_Adat_Cireundeu_-_05.jpg",
+      "credit": "Pijri Paijar / Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Kampung_Adat_Cireundeu_-_05.jpg"
+    }
   }
 ]

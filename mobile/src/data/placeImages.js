@@ -1,7 +1,7 @@
 import { getCategory } from './categories';
 
-// API Katalog Tempat belum menyimpan foto. Aplikasi memakai foto lokal per kategori
-// (diekspor dari desain Figma). Jika suatu saat API mengirim `image_url`, foto itu yang dipakai.
+// Foto tempat datang dari API di `place.photo.url` (Wikimedia Commons, lengkap dengan kredit).
+// Kalau tempat belum punya foto, aplikasi memakai foto lokal per kategori (diekspor dari desain Figma).
 const LOCAL = {
   curug: require('../../assets/images/places/curug.jpg'),
   tebing: require('../../assets/images/places/tebing.jpg'),
@@ -10,7 +10,8 @@ const LOCAL = {
 };
 
 export function getPlaceImage(place) {
-  if (place?.image_url) return { uri: place.image_url };
+  const url = place?.photo?.url || place?.image_url;
+  if (url) return { uri: url };
   const cat = getCategory(place?.category);
   return LOCAL[cat.image] || LOCAL.tebing;
 }

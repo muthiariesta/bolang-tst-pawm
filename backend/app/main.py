@@ -11,7 +11,8 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -68,7 +69,7 @@ async def _http_err(_, e: StarletteHTTPException):
 @app.middleware("http")
 async def api_key_and_rate_limit(request: Request, call_next):
     path = request.url.path
-    if path.endswith("/health") or path.endswith("/docs") or path.endswith("openapi.json"):
+    if (path.endswith(("/health", "/docs", "/swagger", "openapi.json")) or path in ("/api", "/api/")):
         return await call_next(request)
     key = request.headers.get("x-api-key")
     if key:
@@ -508,11 +509,22 @@ app.include_router(r, prefix="/api")
 app.include_router(r, include_in_schema=False)  # path tanpa /api tetap jalan
 
 
-@app.get("/api/docs", include_in_schema=False)
+DOCS_HTML = Path(__file__).parent / "static" / "docs.html"
+
+
+@app.get("/api/docs", include_in_schema=False, response_class=HTMLResponse)
 def docs():
-    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Bolang API · Jelajah Rute")
+    """Dokumentasi lengkap (halaman statis): cara pakai, API key, cluster, task, kelas pokok, error."""
+    return HTMLResponse(DOCS_HTML.read_text(encoding="utf-8"))
 
 
+@app.get("/api/swagger", include_in_schema=False)
+def swagger():
+    """Swagger tetap ada untuk mencoba endpoint, tapi bukan halaman dokumentasi utama."""
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Bolang API · Swagger")
+
+
+@app.get("/api", include_in_schema=False)
 @app.get("/docs", include_in_schema=False)
 def docs_redirect():
     return RedirectResponse("/api/docs")
