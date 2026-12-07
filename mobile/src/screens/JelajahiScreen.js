@@ -53,7 +53,7 @@ export default function JelajahiScreen({ navigation }) {
   const places = useMemo(() => data?.items || [], [data]);
 
   const today = toISODate();
-  const events = useApi(() => getEvents(null, today, addDays(today, 7)), [today]);
+  const events = useApi(() => getEvents(null, today, addDays(today, 3)), [today]);
   const food = useApi(() => getNearbyFood(CITY_CENTER.lat, CITY_CENTER.lon), []);
   const weekEvents = events.data || [];
   const todayEvents = weekEvents.filter((e) => e.date === today);
@@ -149,7 +149,7 @@ export default function JelajahiScreen({ navigation }) {
                 name="notifications-outline"
                 size={44}
                 onPress={() => setSheet('events')}
-                accessibilityLabel={weekEvents.length ? `Pengumuman, ${weekEvents.length} acara minggu ini` : 'Pengumuman'}
+                accessibilityLabel={weekEvents.length ? `Pengumuman, ${weekEvents.length} acara dalam 3 hari ke depan` : 'Pengumuman'}
                 style={styles.bell}
               />
               {weekEvents.length ? <View style={styles.bellDot} /> : null}
@@ -205,7 +205,7 @@ export default function JelajahiScreen({ navigation }) {
             <>
               <AppText variant="h3">Pengumuman</AppText>
               {weekEvents.length ? (
-                <EventAnnouncement title="Acara budaya 7 hari ke depan" events={weekEvents} max={10} onPressEvent={showEvent} />
+                <EventAnnouncement title="Acara budaya hari ini sampai 3 hari ke depan" events={weekEvents} max={10} onPressEvent={showEvent} />
               ) : (
                 <AppText variant="bodySm" color="textSecondary">
                   {events.error ? 'Kalender Budaya sedang tidak tersedia.' : 'Belum ada acara budaya dalam 7 hari ke depan.'}

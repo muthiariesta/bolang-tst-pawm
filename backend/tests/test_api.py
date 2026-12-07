@@ -265,3 +265,78 @@ def test_place_photo_is_cached(c, monkeypatch):
 
     monkeypatch.setattr(services, "_download_photo", broken)
     assert c.get("/api/places/curug-dago/photo").json()["error"] == "UPSTREAM_ERROR"
+
+
+def _fake_upstream(monkeypatch, routes):
+    from app import integrations
+    integrations._cache.clear()
+    integrations._down_until.clear()
+
+    class Resp:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            if isinstance(self.data, Exception):
+                raise self.data
+
+        def json(self):
+            return self.data
+
+    def fake_get(url, params=None, headers=None, **kw):
+        fake_get.calls.append((url, params, headers))
+        for suffix, data in routes.items():
+            if url.endswith(suffix):
+                return Resp(data)
+        return Resp(RuntimeError("404"))
+
+    fake_get.calls = []
+    monkeypatch.setattr(integrations.httpx, "get", fake_get)
+    return fake_get
+
+
+def test_context_events_from_kisah(c, monkeypatch):
+    from datetime import date, timedelta
+    t = date.today()
+    d = lambda n: (t + timedelta(days=n)).isoformat()  # noqa: E731
+    fake = _fake_upstream(monkeypatch, {"/events": {"items": [
+        {"id": "e1", "name": "Gelar Budaya Gedung Sate", "description": "Degung", "start_date": d(0), "end_date": d(0),
+         "region_code": "32.73.09", "location": {"lat": -6.9026, "lon": 107.6189}, "status": "published"},
+        {"id": "e2", "name": "Festival Lembang", "start_date": d(-2), "end_date": d(1), "region_code": "32.17.01",
+         "location": {"lat": -6.81, "lon": 107.62}},
+        {"id": "e3", "name": "Draf", "start_date": d(1), "region_code": "32.73.01", "status": "pending"},
+        {"id": "e1", "name": "dobel", "start_date": d(0), "region_code": "32.73.09"},
+    ]}})
+    j = c.get("/api/context/events").json()
+    assert [e["id"] for e in j["data"]] == ["e1", "e2"]  # tanpa draf dan tanpa id ganda
+    assert j["data"][0]["place_id"] == "gedung-sate" and j["data"][0]["title"] == "Gelar Budaya Gedung Sate"
+    assert j["data"][1]["date"] == d(0)  # acara yang sudah mulai tetap tampil hari ini
+    assert fake.calls[0][1] == {"from": d(0), "to": d(3)}  # bawaan hari ini sampai 3 hari ke depan
+    assert [e["id"] for e in c.get("/api/context/events?region_code=32.17").json()["data"]] == ["e2"]
+
+
+def test_context_stories_and_down_service(c, monkeypatch):
+    _fake_upstream(monkeypatch, {"/stories": {"total": 2, "items": [
+        {"id": "s1", "region_code": "32.17.01", "title": "Sangkuriang", "summary": "Legenda", "type": "legenda"},
+        {"id": "s2", "region_code": "32.73.19", "title": "KAA", "summary": "Sejarah"}]}})
+    j = c.get("/api/context/stories?region_codes=32.17").json()
+    assert [s["id"] for s in j["data"]] == ["s1"]
+    _fake_upstream(monkeypatch, {})
+    r = c.get("/api/context/stories?region_codes=32.17")
+    assert r.status_code == 503 and r.json()["error"] == "UPSTREAM_ERROR"
+
+
+def test_context_food_from_xplore(c, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "XPLORE_API_KEY", "")
+    fake = _fake_upstream(monkeypatch, {"/places": [
+        {"id": 1, "name": "Batagor Dekat", "lat": -6.9030, "lon": 107.6195, "food_type": "jajanan", "is_open_now": True},
+        {"id": 2, "name": "Kafe Jauh", "lat": -6.80, "lon": 107.60, "food_type": "kafe", "is_open_now": False}]})
+    j = c.get("/api/context/food?lat=-6.9025&lon=107.6188").json()
+    assert [f["name"] for f in j["data"]] == ["Batagor Dekat"] and j["data"][0]["cuisine"] == "Jajanan"
+    assert "X-API-Key" not in fake.calls[0][2]
+    monkeypatch.setattr(config, "XPLORE_API_KEY", "kunci-xplore")
+    fake = _fake_upstream(monkeypatch, {"/public/eat-now": {"results": [
+        {"place_id": 9, "name": "Mie Kocok", "food_type": "makanan_berat", "distance_km": 0.8, "halal": True}]}})
+    j = c.get("/api/context/food?lat=-6.9025&lon=107.6188").json()
+    assert j["data"][0]["distance_m"] == 800 and fake.calls[0][2]["X-API-Key"] == "kunci-xplore"

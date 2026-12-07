@@ -11,7 +11,12 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 DEMO_EMAIL = os.getenv("DEMO_EMAIL", "")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "")
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "60"))  # per menit, per IP atau per API key
-VERSION = "1.1.0"
+# Layanan kelompok lain (diakses lewat /api/context/*). Kosongkan URL untuk mematikan integrasinya.
+KISAH_API_URL = os.getenv("KISAH_API_URL", "https://ciciclaypot.stei.fun/api")
+KISAH_API_KEY = os.getenv("KISAH_API_KEY", "")
+XPLORE_API_URL = os.getenv("XPLORE_API_URL", "https://bebas.stei.site/api")
+XPLORE_API_KEY = os.getenv("XPLORE_API_KEY", "")
+VERSION = "1.2.0"
 
 
 def today() -> date:

@@ -16,7 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, db, planner, security, services
+from . import config, db, integrations, planner, security, services
 from .errors import AppError
 
 log = logging.getLogger("bolang")
@@ -254,6 +254,33 @@ def get_place_photo(place_id: str):
         raise AppError(404, "NOT_FOUND", "Tempat ini belum punya foto.")
     path, mime = services.cached_photo(place_id, photo["url"])
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "public, max-age=604800"})
+
+
+@r.get("/context/events", tags=["integrasi"], summary="Acara budaya (dari Kisah & Kalender Budaya)")
+def context_events(
+    from_: Optional[Date] = Query(None, alias="from", description="YYYY-MM-DD, bawaan hari ini"),
+    to: Optional[Date] = Query(None, description="YYYY-MM-DD, bawaan 3 hari dari hari ini"),
+    region_code: Optional[str] = Query(None, pattern=r"^\d{2}(\.\d{2}){0,2}$", description="Awalan kode wilayah"),
+    place_id: Optional[str] = Query(None, description="Acara di dekat tempat ini didahulukan"),
+):
+    """Acara budaya dari layanan Kisah & Kalender Budaya. `place_id` diisi kalau lokasi acara berada
+    dalam 1 km dari tempat di Katalog Tempat Bolang."""
+    start = from_ or config.today()
+    end = to or start + timedelta(days=3)
+    if end < start or (end - start).days > 62:
+        raise AppError(422, "VALIDATION_ERROR", "Rentang tanggal tidak valid (maksimal 62 hari).")
+    return {"data": integrations.events(start, end, region_code, place_id), "source": "kisah-kalender-budaya"}
+
+
+@r.get("/context/stories", tags=["integrasi"], summary="Kisah & legenda (dari Kisah & Kalender Budaya)")
+def context_stories(region_codes: List[str] = Query(default=[], description="Awalan kode wilayah, boleh lebih dari satu")):
+    return {"data": integrations.stories(region_codes), "source": "kisah-kalender-budaya"}
+
+
+@r.get("/context/food", tags=["integrasi"], summary="Kuliner di sekitar titik (dari Bandung Xplore)")
+def context_food(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+                 radius_m: int = Query(3000, ge=200, le=20000), limit: int = Query(5, ge=1, le=20)):
+    return {"data": integrations.food(lat, lon, radius_m, limit), "source": "bandung-xplore"}
 
 
 @r.post("/places", status_code=201, tags=["places"], summary="Tambah tempat (JWT admin)")
