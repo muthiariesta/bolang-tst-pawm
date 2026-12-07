@@ -9,9 +9,12 @@ const LOCAL = {
   kawah: require('../../assets/images/places/kawah.jpg'),
 };
 
+const IMAGE_USER_AGENT = 'BolangApp/1.0 (https://bertigasamatitut.stei.fun/api/docs)';
+
 export function getPlaceImage(place) {
   const url = place?.photo?.url || place?.image_url;
-  if (url) return { uri: url };
+  // Wikimedia menolak unduhan foto tanpa User-Agent yang jelas, jadi aplikasi mengirim identitasnya.
+  if (url) return { uri: url, headers: { 'User-Agent': IMAGE_USER_AGENT } };
   const cat = getCategory(place?.category);
   return LOCAL[cat.image] || LOCAL.tebing;
 }
