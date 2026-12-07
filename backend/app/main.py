@@ -11,7 +11,7 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -69,7 +69,7 @@ async def _http_err(_, e: StarletteHTTPException):
 @app.middleware("http")
 async def api_key_and_rate_limit(request: Request, call_next):
     path = request.url.path
-    if (path.endswith(("/health", "/docs", "/swagger", "openapi.json")) or path in ("/api", "/api/")):
+    if (path.endswith(("/health", "/docs", "/swagger", "openapi.json", "/photo")) or path in ("/api", "/api/")):
         return await call_next(request)
     key = request.headers.get("x-api-key")
     if key:
@@ -238,6 +238,22 @@ def get_place(place_id: str):
     if not row:
         raise AppError(404, "NOT_FOUND", "Tempat tidak ditemukan.")
     return db.place_dict(row)
+
+
+@r.get("/places/{place_id}/photo", tags=["places"], summary="Foto tempat (disimpan di server)",
+       response_class=FileResponse, responses={200: {"content": {"image/jpeg": {}}}})
+def get_place_photo(place_id: str):
+    """Foto tempat yang diunduh server dari `photo.url` lalu disimpan. Aplikasi mobile memakai ini karena
+    Wikimedia menolak unduhan langsung dari aplikasi (403). Kredit dan lisensi tetap di field `photo`."""
+    with db.conn() as c:
+        row = c.execute("SELECT photo FROM places WHERE id=?", (place_id,)).fetchone()
+    if not row:
+        raise AppError(404, "NOT_FOUND", "Tempat tidak ditemukan.")
+    photo = json.loads(row[0]) if row[0] else None
+    if not photo or not photo.get("url"):
+        raise AppError(404, "NOT_FOUND", "Tempat ini belum punya foto.")
+    path, mime = services.cached_photo(place_id, photo["url"])
+    return FileResponse(path, media_type=mime, headers={"Cache-Control": "public, max-age=604800"})
 
 
 @r.post("/places", status_code=201, tags=["places"], summary="Tambah tempat (JWT admin)")

@@ -1,6 +1,10 @@
 """Adapter (ACL) ke OSRM dan Open-Meteo: cache, timeout 5 detik, retry 1 kali, fallback."""
 import datetime
+import glob
+import hashlib
+import logging
 import math
+import os
 import time
 
 import httpx
@@ -11,6 +15,7 @@ from .errors import AppError
 WEATHER_TTL, ROUTE_TTL, COOLDOWN = 1800, 86400, 60
 SPEED_KMH = {"driving": 30, "walking": 4.5}
 ROAD_FACTOR = {"driving": 1.3, "walking": 1.2}
+log = logging.getLogger("bolang.services")
 _cache: dict = {}
 _down_until: dict = {}
 
@@ -124,3 +129,45 @@ def route(a_lat, a_lon, b_lat, b_lon, mode="driving"):
     km = haversine_km(a_lat, a_lon, b_lat, b_lon) * ROAD_FACTOR[mode]
     return {"distance_m": round(km * 1000), "duration_s": round(km / SPEED_KMH[mode] * 3600),
             "geometry": [[a_lon, a_lat], [b_lon, b_lat]], "source": "estimate"}
+
+
+
+# ---------- Foto tempat: unduh sekali dari sumbernya, simpan di disk, sajikan dari server sendiri ----------
+PHOTO_UA = "BolangAPI/1.1 (https://bertigasamatitut.stei.fun/api/docs; proyek kuliah ITB)"
+PHOTO_MAX_BYTES = 8 * 1024 * 1024
+_MIME_EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
+
+
+def _photo_dir() -> str:
+    from . import config
+    d = os.path.join(os.path.dirname(os.path.abspath(config.DB_PATH)), "photos")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _download_photo(url: str):
+    r = httpx.get(url, headers={"User-Agent": PHOTO_UA}, timeout=15, follow_redirects=True)
+    r.raise_for_status()
+    return r.headers.get("content-type", "").split(";")[0].strip().lower(), r.content
+
+
+def cached_photo(place_id: str, url: str):
+    """Kembalikan (path file, mime). Nama file memuat hash URL, jadi foto yang diganti ikut diperbarui."""
+    base = os.path.join(_photo_dir(), f"{place_id}-{hashlib.sha1(url.encode()).hexdigest()[:10]}")
+    for mime, ext in _MIME_EXT.items():
+        if os.path.exists(base + ext):
+            return base + ext, mime
+    try:
+        mime, data = _download_photo(url)
+    except Exception as e:  # noqa: BLE001
+        log.warning("foto %s gagal diunduh: %s", place_id, e)
+        raise AppError(502, "UPSTREAM_ERROR", "Foto belum bisa diambil dari sumbernya. Coba lagi nanti.")
+    if mime not in _MIME_EXT or len(data) > PHOTO_MAX_BYTES:
+        raise AppError(502, "UPSTREAM_ERROR", "Sumber foto tidak mengirim gambar yang valid.")
+    for old in glob.glob(os.path.join(_photo_dir(), f"{place_id}-*")):  # buang versi lama
+        os.remove(old)
+    path = base + _MIME_EXT[mime]
+    with open(path + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(path + ".tmp", path)
+    return path, mime

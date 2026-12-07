@@ -243,3 +243,25 @@ def test_seed_valid_and_import_idempotent(c):
     assert r["ditambah"] == 0 and r["dilewati"] == 55 and r["foto_diisi"] == 0
     assert c.get("/api/places/gedung-sate").json()["photo"]["license"]
     assert import_places.run(update=True)["ditimpa"] == 55
+
+
+def test_place_photo_is_cached(c, monkeypatch):
+    from app import services
+    calls = []
+
+    def fake(url):
+        calls.append(url)
+        return "image/jpeg", b"\xff\xd8fakejpeg"
+
+    monkeypatch.setattr(services, "_download_photo", fake)
+    r = c.get("/api/places/gedung-sate/photo")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content.startswith(b"\xff\xd8")
+    assert c.get("/api/places/gedung-sate/photo").status_code == 200 and len(calls) == 1  # kedua dari disk
+    assert c.get("/api/places/taman-lansia/photo").json()["error"] == "NOT_FOUND"  # belum punya foto
+    assert c.get("/api/places/xxx/photo").status_code == 404
+
+    def broken(url):
+        raise RuntimeError("403")
+
+    monkeypatch.setattr(services, "_download_photo", broken)
+    assert c.get("/api/places/curug-dago/photo").json()["error"] == "UPSTREAM_ERROR"

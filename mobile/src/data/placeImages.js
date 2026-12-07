@@ -9,12 +9,21 @@ const LOCAL = {
   kawah: require('../../assets/images/places/kawah.jpg'),
 };
 
-const IMAGE_USER_AGENT = 'BolangApp/1.0 (https://bertigasamatitut.stei.fun/api/docs)';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
+const USE_DUMMY = process.env.EXPO_PUBLIC_USE_DUMMY === 'true';
 
+// Wikimedia menolak unduhan langsung dari aplikasi (HTTP 403), jadi foto diambil lewat server Bolang:
+// GET /places/{id}/photo mengunduh foto sekali dari photo.url, menyimpannya, lalu menyajikannya.
 export function getPlaceImage(place) {
+  if (place?.photo?.url && API_URL && !USE_DUMMY) {
+    return { uri: `${API_URL}/places/${encodeURIComponent(place.id)}/photo` };
+  }
   const url = place?.photo?.url || place?.image_url;
-  // Wikimedia menolak unduhan foto tanpa User-Agent yang jelas, jadi aplikasi mengirim identitasnya.
-  if (url) return { uri: url, headers: { 'User-Agent': IMAGE_USER_AGENT } };
+  if (url) return { uri: url };
+  return getFallbackImage(place);
+}
+
+export function getFallbackImage(place) {
   const cat = getCategory(place?.category);
   return LOCAL[cat.image] || LOCAL.tebing;
 }
