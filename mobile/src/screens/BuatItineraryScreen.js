@@ -5,7 +5,7 @@ import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import CategoryChips from '../components/CategoryChips';
 import DashedButton from '../components/DashedButton';
-import DateStrip from '../components/DateStrip';
+import CalendarModal from '../components/CalendarModal';
 import FieldTile from '../components/FieldTile';
 import FillMeter from '../components/FillMeter';
 import HeaderBar from '../components/HeaderBar';
@@ -19,6 +19,7 @@ import useApi from '../hooks/useApi';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
+import { useToast, planToast } from '../context/ToastContext';
 import { getPlaces } from '../services/ApiService';
 import { RULES, START_POINTS, TRAVEL_MODES } from '../data/constants';
 import { addDays, formatDateWithYear, toISODate } from '../utils/format';
@@ -34,6 +35,7 @@ import { ROUTES } from '../navigation/routes';
 export default function BuatItineraryScreen({ navigation, route }) {
   const prefill = route.params?.prefill;
   const plan = usePlan();
+  const toast = useToast();
   const { isLoggedIn, user } = useAuth();
   const today = toISODate();
   const [sheet, setSheet] = useState(null); // 'start' | 'date' | 'duration' | null
@@ -140,7 +142,10 @@ export default function BuatItineraryScreen({ navigation, route }) {
         {selected.length ? (
           <View>
             {selected.map((p, i) => (
-              <SelectedPlaceRow key={p.id} place={p} index={i} isLast={i === selected.length - 1} onRemove={() => plan.remove(p.id)} />
+              <SelectedPlaceRow key={p.id} place={p} index={i} isLast={i === selected.length - 1} onRemove={() => {
+                  plan.remove(p.id);
+                  toast.show(planToast(p, false, selected.length - 1));
+                }} />
             ))}
           </View>
         ) : (
@@ -163,7 +168,19 @@ export default function BuatItineraryScreen({ navigation, route }) {
         ) : null}
       </Screen>
 
-      <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+      <CalendarModal
+        visible={sheet === 'date'}
+        value={values.startDate}
+        days={values.days}
+        today={today}
+        onApply={(d) => {
+          setValue('startDate', d);
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+
+      <Modal visible={sheet === 'start' || sheet === 'duration'} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setSheet(null)}>
         <BottomSheet onClose={() => setSheet(null)}>
           {sheet === 'start' ? (
             <>
@@ -178,12 +195,6 @@ export default function BuatItineraryScreen({ navigation, route }) {
                 localOptions={startOptions}
                 error={errors.startPoint}
               />
-            </>
-          ) : sheet === 'date' ? (
-            <>
-              <AppText variant="h3">Tanggal mulai</AppText>
-              <DateStrip label="Pilih tanggal (prakiraan cuaca tersedia 15 hari)" value={values.startDate} onChange={(d) => setValue('startDate', d)} from={today} days={RULES.forecastDays + 1} error={errors.startDate} />
-              <Button title="Selesai" onPress={() => setSheet(null)} />
             </>
           ) : sheet === 'duration' ? (
             <>

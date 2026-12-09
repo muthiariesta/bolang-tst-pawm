@@ -237,7 +237,7 @@ export async function createItinerary(token, payload) {
   await wait(1600);
   const user = userFromToken(token);
   const offset = diffDays(toISODate(), payload.start_date);
-  if (offset < 0 || offset > RULES.forecastDays) fail(422, 'DATE_OUT_OF_RANGE');
+  if (offset < 0 || offset > RULES.maxStartDays) fail(422, 'DATE_OUT_OF_RANGE'); // sama dengan backend: tanggal lampau ditolak
   const it = makeItinerary(payload, user);
   store.itineraries.unshift(it);
   return it;

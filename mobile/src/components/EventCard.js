@@ -2,10 +2,12 @@ import { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import AppText from './AppText';
 import Card from './Card';
+import Icon from './Icon';
 import { getTone, CONTEXT_TONE } from '../theme/colors';
 import { dayOfMonth, monthShort, relativeDayLabel } from '../utils/format';
 
 // Satu acara dari Kalender Budaya, dengan kotak tanggal di kiri seperti lembar kalender.
+// Bila bisa ditekan (onPress), ada chevron di kanan seperti ContextCard.
 //   <EventCard event={{ title, date: '2026-11-29', time: '19:00', summary }} onPress={...} />
 function EventCard({ event, onPress, showSummary = true }) {
   const t = getTone(CONTEXT_TONE.acara);
@@ -34,6 +36,7 @@ function EventCard({ event, onPress, showSummary = true }) {
             </AppText>
           ) : null}
         </View>
+        {onPress ? <Icon name="chevron-forward" size={18} color="muted" /> : null}
       </View>
     </Card>
   );

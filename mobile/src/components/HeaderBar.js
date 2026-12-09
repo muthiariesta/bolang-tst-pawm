@@ -6,11 +6,7 @@ import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 import useResponsive from '../hooks/useResponsive';
 
-// Komponen Figma "Nav/AppBar".
-// - Mode tab (large): judul besar H1 + subjudul, tanpa tombol kembali.
-// - Mode stack: tombol kembali + judul H3 + subjudul + aksi kanan (opsional).
-// Tombol kembali hanya muncul jika `onBack` dikirim. Jarak aman notch dari useSafeAreaInsets().
-export default function HeaderBar({ title, subtitle, onBack, right, large = false, safeTop = true, transparent = false, maxWidth = MAX_WIDTH.list, style }) {
+export default function HeaderBar({ title, titleColor = 'primaryDeep', subtitle, onBack, right, large = false, safeTop = true, transparent = false, maxWidth = MAX_WIDTH.list, style }) {
   const insets = useSafeAreaInsets();
   const { gutter } = useResponsive();
   return (
@@ -24,7 +20,7 @@ export default function HeaderBar({ title, subtitle, onBack, right, large = fals
       <View style={[styles.inner, { paddingHorizontal: large ? gutter : 16, maxWidth }]}>
         {onBack ? <IconButton name="chevron-back" onPress={onBack} accessibilityLabel="Kembali" /> : null}
         <View style={styles.titles}>
-          <AppText variant={large ? 'h1' : 'h3'} numberOfLines={1} accessibilityRole="header">
+          <AppText variant={large ? 'h1' : 'h3'} color={titleColor} numberOfLines={1} accessibilityRole="header">
             {title}
           </AppText>
           {subtitle ? (

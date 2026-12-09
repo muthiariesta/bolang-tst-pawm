@@ -10,11 +10,12 @@ import { stopName } from '../utils/itinerary';
 
 // Komponen Figma "Item/Stop" versi timeline (US-02, US-03, US-04):
 // jalur titik di kiri, foto, nama (+ gembok bila dikunci), "jam · lama · status", lalu jarak ke stop berikutnya.
-// Mode `editing` menampilkan tombol naik/turun & kunci.
-function StopItem({ stop, index, leg, isLast, editing = false, canMoveUp, canMoveDown, onMoveUp, onMoveDown, onToggleLock, onPress }) {
+// Mode `editing`: tombol gembok (terbuka/tertutup, tanpa tulisan) & pegangan ≡ untuk diseret (dragHandlers
+// dari DraggableList). Stop terkunci tidak punya pegangan karena posisinya tidak bisa dipindah.
+function StopItem({ stop, index, leg, isLast, editing = false, dragHandlers, active = false, onToggleLock, onPress }) {
   const locked = Boolean(stop.locked);
   const place = { ...(stop.place_snapshot || {}), name: stopName(stop) };
-  const status = locked ? 'dikunci' : stop.wait_min > 0 ? `tunggu ${stop.wait_min} mnt sampai buka` : 'dalam jam buka';
+  const status = stop.wait_min > 0 ? `tunggu ${stop.wait_min} mnt sampai buka` : 'dalam jam buka';
   const meta = [stop.start_time || stop.arrival_time || '--:--', `${stop.visit_min} mnt`, status].join(' · ');
   const dotColor = locked ? COLORS.accent : COLORS.primary;
 
@@ -31,7 +32,7 @@ function StopItem({ stop, index, leg, isLast, editing = false, canMoveUp, canMov
           disabled={!onPress || editing}
           style={({ pressed }) => [styles.main, pressed ? styles.pressed : null]}
           accessibilityRole={onPress && !editing ? 'button' : undefined}
-          accessibilityLabel={`Stop ${index + 1}, ${place.name}, ${meta}`}
+          accessibilityLabel={`Stop ${index + 1}, ${place.name}${locked ? ', posisi terkunci' : ''}, ${meta}`}
         >
           <PlaceImage place={place} radius={14} style={styles.photo} />
           <View style={styles.body}>
@@ -39,7 +40,7 @@ function StopItem({ stop, index, leg, isLast, editing = false, canMoveUp, canMov
               <AppText variant="title" numberOfLines={1} style={styles.shrink}>
                 {place.name}
               </AppText>
-              {locked ? <Icon name="lock-closed-outline" size={14} color="accent" /> : null}
+              {locked && !editing ? <Icon name="lock-closed" size={14} color="accent" /> : null}
             </View>
             <AppText variant="bodySm" color="textSecondary" numberOfLines={1}>
               {meta}
@@ -53,21 +54,28 @@ function StopItem({ stop, index, leg, isLast, editing = false, canMoveUp, canMov
               </View>
             ) : null}
           </View>
+          {editing ? (
+            <View style={styles.editTools}>
+              <IconButton
+                name={locked ? 'lock-closed' : 'lock-open-outline'}
+                tone={locked ? 'primary' : 'soft'}
+                style={locked ? styles.lockOn : null}
+                color={locked ? COLORS.white : COLORS.accentDark}
+                size={38}
+                onPress={onToggleLock}
+                accessibilityLabel={locked ? `Buka kunci posisi ${place.name}` : `Kunci posisi ${place.name}`}
+                testID={`lock-${index}`}
+              />
+              {locked ? (
+                <View style={styles.handle} />
+              ) : (
+                <View {...dragHandlers} style={[styles.handle, active ? styles.handleActive : null]} accessibilityLabel={`Seret untuk memindahkan ${place.name}`} testID={`drag-${index}`}>
+                  <Icon name="reorder-three" size={26} color={active ? 'primaryDark' : 'muted'} />
+                </View>
+              )}
+            </View>
+          ) : null}
         </Pressable>
-
-        {editing ? (
-          <View style={styles.editRow}>
-            <IconButton name="arrow-up" tone="soft" size={36} onPress={onMoveUp} disabled={!canMoveUp} accessibilityLabel="Naikkan urutan" />
-            <IconButton name="arrow-down" tone="soft" size={36} onPress={onMoveDown} disabled={!canMoveDown} accessibilityLabel="Turunkan urutan" />
-            <View style={styles.flex} />
-            <Pressable onPress={onToggleLock} style={[styles.lockBtn, locked ? styles.lockOn : null]} accessibilityRole="switch" accessibilityState={{ checked: locked }}>
-              <Icon name={locked ? 'lock-closed' : 'lock-open-outline'} size={16} color={locked ? 'white' : 'accentDark'} />
-              <AppText variant="label" color={locked ? 'white' : 'accentDark'}>
-                {locked ? 'Dikunci' : 'Kunci'}
-              </AppText>
-            </Pressable>
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -86,9 +94,10 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   shrink: { flexShrink: 1 },
   leg: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  editRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, marginTop: -4 },
-  lockBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: COLORS.accentSoft, borderWidth: 1, borderColor: COLORS.accentTint },
-  lockOn: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  editTools: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center' },
+  lockOn: { backgroundColor: COLORS.accent },
+  handle: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  handleActive: { backgroundColor: COLORS.primarySoft, borderRadius: 12 },
 });
 
 export default memo(StopItem);

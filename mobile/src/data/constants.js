@@ -23,6 +23,7 @@ export const RULES = {
   maxMaxHours: 12,
   rainThreshold: 70, // % → RAIN_RISK
   forecastDays: 15, // /weather: hari ini s.d. 15 hari ke depan
+  maxStartDays: 365, // tanggal mulai boleh s.d. 1 tahun ke depan (cuaca menyusul saat masuk jangkauan prakiraan)
   alternativeRadiusKm: 10,
 };
 

@@ -61,7 +61,9 @@ export const COLORS = {
 
   white: '#FFFFFF',
   glass: 'rgba(255,255,255,0.85)', // latar label di atas peta
-  overlay: 'rgba(21, 32, 27, 0.45)',
+  // Latar gelap transparan di belakang semua pop-up (modal, bottom sheet, pengumuman):
+  // cukup gelap agar kartu pop-up putih tidak "nabrak" dengan latar layar yang juga terang.
+  overlay: 'rgba(14, 26, 20, 0.66)',
   scrim: '#0E1A14', // gradasi gelap di atas foto (kartu foto & hero)
   scrimSoft: 'rgba(14, 26, 20, 0.35)', // tombol bulat di atas foto
 };

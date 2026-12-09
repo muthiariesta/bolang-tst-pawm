@@ -1,62 +1,75 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, FlatList, RefreshControl, Alert, Modal, StyleSheet } from 'react-native';
+import { View, FlatList, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
+import AnnouncementModal from '../components/AnnouncementModal';
 import Avatar from '../components/Avatar';
-import BottomSheet from '../components/BottomSheet';
 import CategoryChips from '../components/CategoryChips';
+import SpaceFilterModal, { spaceLabel } from '../components/SpaceFilterModal';
 import CustomInput from '../components/CustomInput';
-import EventAnnouncement from '../components/EventAnnouncement';
+import EventBannerCarousel from '../components/EventBannerCarousel';
+import FoodPhotoCard from '../components/FoodPhotoCard';
 import HeaderBar from '../components/HeaderBar';
 import Icon from '../components/Icon';
 import IconButton from '../components/IconButton';
 import PlacePhotoCard from '../components/PlacePhotoCard';
-import Segmented from '../components/Segmented';
+import SectionHeader from '../components/SectionHeader';
 import StateView from '../components/StateView';
-import XplorCard from '../components/XplorCard';
+import { EventDetailModal } from '../components/CultureModals';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
+import { useLocation } from '../context/LocationContext';
 import { usePlan } from '../context/PlanContext';
+import { useToast, planToast } from '../context/ToastContext';
 import { getPlaces, getEvents, getNearbyFood } from '../services/ApiService';
 import { START_POINTS } from '../data/constants';
 import { addDays, toISODate } from '../utils/format';
-import { haversineKm } from '../utils/geo';
-import { ALL_FILTER, CATEGORIES, getCategoryLabel } from '../data/categories';
+import { buildExploreList } from '../utils/explore';
+import { greeting } from '../utils/greeting';
+import { ALL_FILTER, KULINER_FILTER, CATEGORIES, getCategory } from '../data/categories';
 import { ROUTES } from '../navigation/routes';
 import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 
-// Figma 17 · Jelajahi — Kartu Foto (US-01)
-// Header: lonceng = pengumuman acara budaya 7 hari ke depan, avatar = Profil.
-// Cari + tombol filter (ruang terbuka / dalam ruangan), chip kategori, lalu kartu foto besar.
-// Hati di kartu = tambah/hapus dari rencana (jumlahnya tampil di tombol + tab bar).
-// Pengumuman acara HARI INI tampil di atas daftar; kartu Xplor Bandung disisipkan setelah kartu kedua.
-const CITY_CENTER = START_POINTS[0]; // Alun-Alun Bandung, acuan jarak di kartu
-const SPACE_OPTIONS = [
-  { key: 'semua', label: 'Semua' },
-  { key: 'outdoor', label: 'Ruang terbuka' },
-  { key: 'indoor', label: 'Dalam ruangan' },
-];
-const XPLOR_ITEM = { id: '__xplor', __xplor: true };
+// Figma 23 · Jelajahi — Tempat & Kuliner dalam Satu Daftar (US-01), ditata ulang mengikuti
+// referensi Figma "Travel App" & "Explore App":
+//   1. Judul "Jelajahi", di bawahnya "Halo, <nama>" + kalimat ajakan (lonceng = pengumuman, avatar = Profil)
+//   2. Cari + tombol filter (pop-up Semua / Indoor / Outdoor)
+//   3. Chip kategori berikon (termasuk "Kuliner"), banner carousel acara budaya (gaya kartu promo)
+//   4. Carousel "Paling dekat denganmu" (tempat & kuliner terdekat, kartu foto besar)
+//   5. "Jelajahi semua": tempat dan kuliner berselang-seling (utils/explore.js)
+// Saat mencari atau memfilter, carousel disembunyikan dan judul daftar berganti.
+// Jarak di kartu diukur dari posisi pengguna secara real-time (LocationContext);
+// tanpa izin lokasi, acuannya Alun-Alun Bandung.
+// Tombol + di kartu tempat = tambah/hapus dari rencana. Kartu kuliner membuka Detail Kuliner.
+const CITY_CENTER = START_POINTS[0]; // pusat pencarian kuliner (15 km dari Alun-Alun)
+const NEAREST_COUNT = 6; // jumlah kartu di carousel "Paling dekat"
+const RAIL_CARD = 264; // lebar kartu di carousel (kartu berikutnya mengintip di kanan)
 
 export default function JelajahiScreen({ navigation }) {
   const { user } = useAuth();
   const plan = usePlan();
+  const toast = useToast();
+  const location = useLocation();
   const { gutter, columns } = useResponsive();
   const numColumns = columns(1, 2, 3); // HP 1 kolom, layar lebar 2, tablet 3
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState(ALL_FILTER.key);
-  const [space, setSpace] = useState('semua');
-  const [sheet, setSheet] = useState(null); // 'filter' | 'events' | null
+  const [filter, setFilter] = useState(ALL_FILTER.key); // chip kategori
+  const [space, setSpace] = useState('semua'); // filter pop-up: 'semua' | 'indoor' | 'outdoor'
+  // modal: null | { type: 'filter' } | { type: 'announce' } | { type: 'event', event, fromAnnounce }
+  const [modal, setModal] = useState(null);
 
   const { data, loading, error, refreshing, refetch, reload } = useApi(() => getPlaces(), []);
   const places = useMemo(() => data?.items || [], [data]);
 
   const today = toISODate();
   const events = useApi(() => getEvents(null, today, addDays(today, 3)), [today]);
-  const food = useApi(() => getNearbyFood(CITY_CENTER.lat, CITY_CENTER.lon), []);
+  // Kuliner se-Bandung Raya (15 km dari Alun-Alun), maksimal 20, urut dari yang terdekat
+  const food = useApi(() => getNearbyFood(CITY_CENTER.lat, CITY_CENTER.lon, 15000, 20), []);
   const weekEvents = events.data || [];
   const todayEvents = weekEvents.filter((e) => e.date === today);
+  // Banner: acara hari ini; bila tidak ada, acara 3 hari ke depan agar banner tetap terisi
+  const bannerEvents = todayEvents.length ? todayEvents : weekEvents;
 
   const refreshAll = useCallback(() => {
     refetch();
@@ -64,70 +77,116 @@ export default function JelajahiScreen({ navigation }) {
     food.refetch();
   }, [refetch, events, food]);
 
-  // Chip kategori dibentuk dari data (urutan mengikuti daftar kategori aplikasi)
-  const chips = useMemo(() => {
-    const present = [...new Set(places.map((p) => p.category))];
-    const known = CATEGORIES.filter((c) => present.includes(c.key)).map((c) => ({ key: c.key, label: c.label }));
-    const unknown = present.filter((k) => !CATEGORIES.some((c) => c.key === k)).map((k) => ({ key: k, label: getCategoryLabel(k) }));
-    return [ALL_FILTER, ...known, ...unknown];
-  }, [places]);
+  const foods = useMemo(() => food.data || [], [food.data]);
 
-  // useMemo: filter dihitung ulang hanya saat data, kategori, jenis ruang, atau kata kunci berubah
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return places.filter((p) => {
-      const byCat = filter === ALL_FILTER.key || p.category === filter;
-      const bySpace = space === 'semua' || (space === 'outdoor' ? p.outdoor : !p.outdoor);
-      const byQuery = !q || p.name.toLowerCase().includes(q) || String(p.region_name || '').toLowerCase().includes(q);
-      return byCat && bySpace && byQuery;
-    });
-  }, [places, filter, space, query]);
+  // Kategori dari data (urutan mengikuti daftar kategori database di categories.js) + jumlahnya
+  const categories = useMemo(() => {
+    const counts = places.reduce((acc, p) => ({ ...acc, [p.category]: (acc[p.category] || 0) + 1 }), {});
+    const present = Object.keys(counts);
+    const known = CATEGORIES.filter((c) => present.includes(c.key)).map((c) => ({ ...c, count: counts[c.key] }));
+    const unknown = present.filter((k) => !CATEGORIES.some((c) => c.key === k)).map((k) => ({ ...getCategory(k), count: counts[k] }));
+    const kuliner = foods.length ? [{ ...KULINER_FILTER, count: foods.length }] : [];
+    return [{ ...ALL_FILTER, icon: 'apps-outline', count: places.length + foods.length }, ...kuliner, ...known, ...unknown];
+  }, [places, foods]);
+  const chips = useMemo(() => categories.map(({ key, label, icon }) => ({ key, label, icon })), [categories]);
+
+  // useMemo: daftar dihitung ulang hanya saat data, kategori, atau kata kunci berubah
+  const listData = useMemo(() => buildExploreList({ places, foods, filter, space, query }), [places, foods, filter, space, query]);
+  // jumlah hasil tiap pilihan filter (mengikuti chip kategori & kata kunci yang aktif)
+  const spaceCounts = useMemo(
+    () => Object.fromEntries(['semua', 'indoor', 'outdoor'].map((s) => [s, buildExploreList({ places, foods, filter, space: s, query }).length])),
+    [places, foods, filter, query],
+  );
+  const onlyFood = filter === KULINER_FILTER.key;
 
   const browsing = !query.trim(); // info tambahan disembunyikan saat mencari
-  const showXplorInline = browsing && numColumns === 1;
-  const listData = useMemo(() => {
-    if (!showXplorInline || filtered.length < 2) return filtered;
-    return [...filtered.slice(0, 2), XPLOR_ITEM, ...filtered.slice(2)];
-  }, [filtered, showXplorInline]);
-
   const openPlace = useCallback((place) => navigation.navigate(ROUTES.DETAIL_TEMPAT, { placeId: place.id, place }), [navigation]);
-  const toggle = useCallback((place) => plan.toggle(place), [plan]);
-  const distanceTo = (p) => (p.lat != null ? haversineKm(CITY_CENTER, p) * 1000 : null);
+  const openFood = useCallback((f) => navigation.navigate(ROUTES.DETAIL_KULINER, { food: f }), [navigation]);
+  // Umpan balik setelah menekan +: toast bergaya Bolang (juga diumumkan ke pembaca layar)
+  const toggle = useCallback(
+    (place) => {
+      const adding = !plan.isSelected(place.id);
+      plan.toggle(place);
+      toast.show(planToast(place, adding, plan.count + (adding ? 1 : -1)));
+    },
+    [plan, toast],
+  );
+  // Jarak dari posisi pengguna; kuliner tanpa koordinat memakai jarak dari server (dari Alun-Alun)
+  const distanceTo = (p) => location.distanceTo(p);
+  const foodDistance = (f) => (f.lat != null && f.lon != null ? location.distanceTo(f) : location.isLive ? null : f.distance_m);
   const cellPad = numColumns > 1 ? 6 : 0;
 
-  const showEvent = (e) =>
-    Alert.alert(e.title, [e.summary, e.time ? `Mulai pukul ${e.time}` : null].filter(Boolean).join('\n\n'), [
-      { text: 'Tutup', style: 'cancel' },
-      ...(e.place_id
-        ? [
-            {
-              text: 'Lihat tempat',
-              onPress: () => {
-                setSheet(null);
-                navigation.navigate(ROUTES.DETAIL_TEMPAT, { placeId: e.place_id });
-              },
-            },
-          ]
-        : []),
-    ]);
-  const showFood = (f) => Alert.alert(f.name, [f.cuisine ? `Jenis masakan: ${f.cuisine}` : null, 'Sumber: Xplor Bandung'].filter(Boolean).join('\n'));
+  // Carousel "Paling dekat": tempat & kuliner diurutkan dari jarak terpendek (tetap dicampur)
+  const nearest = useMemo(() => {
+    const withDistance = listData
+      .map((item) => ({ item, d: item.kind === 'food' ? foodDistance(item.data) : distanceTo(item.data) }))
+      .filter((x) => x.d != null)
+      .sort((a, b) => a.d - b.d);
+    return withDistance.slice(0, NEAREST_COUNT).map((x) => x.item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listData, location.origin]);
+  const hello = greeting(user?.name);
+  const filterLabel = categories.find((c) => c.key === filter)?.label || 'Semua';
+  const showAll = filter === ALL_FILTER.key && space === 'semua';
+  const listTitle = [filter !== ALL_FILTER.key ? filterLabel : null, space !== 'semua' ? spaceLabel(space) : null].filter(Boolean).join(' · ');
 
-  const xplor = <XplorCard items={food.data || []} loading={food.loading} error={food.error} onPressItem={showFood} />;
+  const openEvent = (e, fromAnnounce = false) => setModal({ type: 'event', event: e, fromAnnounce });
+  const closeModal = () => setModal(null);
+
+  const renderCard = (item, height) =>
+    item.kind === 'food' ? (
+      <FoodPhotoCard food={item.data} height={height} distanceM={foodDistance(item.data)} onPress={() => openFood(item.data)} />
+    ) : (
+      <PlacePhotoCard place={item.data} height={height} distanceM={distanceTo(item.data)} onPress={() => openPlace(item.data)} selected={plan.isSelected(item.data.id)} onToggleSelect={toggle} />
+    );
 
   const header = (
     <View style={styles.listHeader}>
+      {/* Sapaan di bawah baris judul (lebar penuh, tidak sejajar lonceng & avatar) */}
+      <View style={styles.hello} testID="greeting">
+        <AppText variant="h3" color="primaryDark" numberOfLines={1}>
+          {hello.title}
+        </AppText>
+        <AppText variant="body" color="muted">
+          {hello.subtitle}
+        </AppText>
+      </View>
       <View style={styles.searchRow}>
         <View style={styles.flex}>
-          <CustomInput icon="search" rounded placeholder="Cari tempat di Bandung Raya" value={query} onChangeText={setQuery} returnKeyType="search" clearButtonMode="while-editing" testID="search" />
+          <CustomInput icon="search" rounded placeholder="Cari tempat atau kuliner" value={query} onChangeText={setQuery} returnKeyType="search" clearButtonMode="while-editing" testID="search" />
         </View>
         <View>
-          <IconButton name="options-outline" size={50} iconSize={22} onPress={() => setSheet('filter')} accessibilityLabel="Filter jenis tempat" style={styles.filterBtn} />
+          <IconButton name="options-outline" size={50} iconSize={22} onPress={() => setModal({ type: 'filter' })} accessibilityLabel={`Filter indoor atau outdoor, sekarang ${spaceLabel(space)}`} style={styles.filterBtn} testID="btn-filter" />
           {space !== 'semua' ? <View style={styles.filterDot} /> : null}
         </View>
       </View>
       <CategoryChips items={chips} selected={filter} onSelect={setFilter} style={{ marginHorizontal: -gutter }} />
-      {browsing ? <EventAnnouncement title="Hari ini ada acara budaya" events={todayEvents} onPressEvent={showEvent} /> : null}
-      {browsing && numColumns > 1 ? xplor : null}
+      {browsing ? <EventBannerCarousel events={bannerEvents} onPressEvent={(e) => openEvent(e)} /> : null}
+
+      {browsing && showAll && nearest.length ? (
+        <View style={styles.section}>
+          <SectionHeader title={location.isLive ? 'Paling dekat denganmu' : 'Dekat Alun-Alun Bandung'} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -gutter }}
+            contentContainerStyle={[styles.rail, { paddingHorizontal: gutter }]}
+            snapToInterval={RAIL_CARD + 12}
+            decelerationRate="fast"
+            testID="nearest-rail"
+          >
+            {nearest.map((item) => (
+              <View key={`near-${item.key}`} style={{ width: RAIL_CARD }}>
+                {renderCard(item, 230)}
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      <SectionHeader
+        title={!browsing ? `Hasil untuk "${query.trim()}"` : showAll ? 'Jelajahi semua' : listTitle}
+      />
     </View>
   );
 
@@ -136,21 +195,17 @@ export default function JelajahiScreen({ navigation }) {
       <HeaderBar
         large
         title="Jelajahi"
-        subtitle={
-          <View style={styles.loc}>
-            <Icon name="location-outline" size={14} color="primaryDark" />
-            <AppText variant="bodySm" color="textSecondary">{`Bandung Raya · ${data?.total ?? places.length} tempat`}</AppText>
-          </View>
-        }
         right={
           <View style={styles.headerRight}>
             <View>
               <IconButton
                 name="notifications-outline"
+                tone="primary"
                 size={44}
-                onPress={() => setSheet('events')}
+                onPress={() => setModal({ type: 'announce' })}
                 accessibilityLabel={weekEvents.length ? `Pengumuman, ${weekEvents.length} acara dalam 3 hari ke depan` : 'Pengumuman'}
-                style={styles.bell}
+                style={[styles.bell, { backgroundColor: COLORS.primaryDeep }]}
+                testID="btn-bell"
               />
               {weekEvents.length ? <View style={styles.bellDot} /> : null}
             </View>
@@ -168,53 +223,52 @@ export default function JelajahiScreen({ navigation }) {
           style={styles.list}
           data={listData}
           numColumns={numColumns}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.key}
           ListHeaderComponent={header}
           contentContainerStyle={{ paddingHorizontal: gutter - cellPad, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
           initialNumToRender={5}
           windowSize={7}
-          ListEmptyComponent={<StateView compact empty emptyTitle="Tempat tidak ditemukan" emptyText="Coba kata kunci lain, kategori Semua, atau hapus filter." />}
+          ListEmptyComponent={
+            onlyFood && food.error ? (
+              <StateView compact error={food.error} onRetry={food.refetch} />
+            ) : onlyFood ? (
+              <StateView compact empty emptyTitle="Kuliner tidak ditemukan" emptyText="Coba kata kunci lain atau pilih kategori Semua." />
+            ) : (
+              <StateView compact empty emptyTitle="Tempat tidak ditemukan" emptyText="Coba kata kunci lain atau pilih kategori Semua." />
+            )
+          }
           renderItem={({ item }) => (
             <View style={{ width: `${100 / numColumns}%`, paddingHorizontal: cellPad, paddingVertical: 7 }}>
-              {item.__xplor ? (
-                xplor
-              ) : (
-                <PlacePhotoCard place={item} distanceM={distanceTo(item)} onPress={() => openPlace(item)} selected={plan.isSelected(item.id)} onToggleSelect={toggle} />
-              )}
+              {renderCard(item, 200)}
             </View>
           )}
         />
       )}
 
-      <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
-        <BottomSheet onClose={() => setSheet(null)}>
-          {sheet === 'filter' ? (
-            <>
-              <AppText variant="h3">Filter tempat</AppText>
-              <AppText variant="label" color="textSecondary">
-                Jenis ruang
-              </AppText>
-              <Segmented options={SPACE_OPTIONS} value={space} onChange={setSpace} />
-              <AppText variant="caption" color="muted">
-                Ruang terbuka mendapat peringatan RAIN_RISK bila peluang hujan 70% atau lebih.
-              </AppText>
-            </>
-          ) : (
-            <>
-              <AppText variant="h3">Pengumuman</AppText>
-              {weekEvents.length ? (
-                <EventAnnouncement title="Acara budaya hari ini sampai 3 hari ke depan" events={weekEvents} max={10} onPressEvent={showEvent} />
-              ) : (
-                <AppText variant="bodySm" color="textSecondary">
-                  {events.error ? 'Kalender Budaya sedang tidak tersedia.' : 'Belum ada acara budaya dalam 7 hari ke depan.'}
-                </AppText>
-              )}
-            </>
-          )}
-        </BottomSheet>
-      </Modal>
+      <SpaceFilterModal
+        visible={modal?.type === 'filter'}
+        selected={space}
+        counts={spaceCounts}
+        onApply={(key) => {
+          setSpace(key);
+          closeModal();
+        }}
+        onClose={closeModal}
+      />
+
+      <AnnouncementModal visible={modal?.type === 'announce'} events={weekEvents} error={events.error} onClose={closeModal} onOpenEvent={(e) => openEvent(e, true)} />
+
+      <EventDetailModal
+        event={modal?.type === 'event' ? modal.event : null}
+        onClose={closeModal}
+        onBack={modal?.fromAnnounce ? () => setModal({ type: 'announce' }) : undefined}
+        onOpenPlace={(placeId) => {
+          closeModal();
+          navigation.navigate(ROUTES.DETAIL_TEMPAT, { placeId });
+        }}
+      />
     </View>
   );
 }
@@ -223,8 +277,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   list: { width: '100%', maxWidth: MAX_WIDTH.list, alignSelf: 'center' },
-  listHeader: { gap: 14, paddingBottom: 4, paddingTop: 4 },
-  loc: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  listHeader: { gap: 16, paddingBottom: 4, paddingTop: 4 },
+  hello: { gap: 2 },
+  section: { gap: 10 },
+  rail: { gap: 12, paddingVertical: 2 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bell: { borderWidth: 1, borderColor: COLORS.border },
   bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.danger, borderWidth: 1.5, borderColor: COLORS.white },

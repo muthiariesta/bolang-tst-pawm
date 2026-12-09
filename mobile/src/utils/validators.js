@@ -22,7 +22,9 @@ export function validateAkun(values, mode = 'login') {
 }
 
 // Form Buat Itinerary (US-02)
-export function validateItinerary({ placeIds = [], startPoint, startDate, days, today }) {
+// maxHours & fill (hasil fillStatus) opsional: batas jam minimal RULES.minMaxHours, dan
+// tempat yang dipilih harus cukup mengisi batas jam itu (status 'kurang' ditolak).
+export function validateItinerary({ placeIds = [], startPoint, startDate, days, today, maxHours, fill }) {
   const errors = {};
   if (!placeIds.length) errors.places = 'Pilih minimal 1 tempat dari Katalog Tempat';
   if (!startPoint || startPoint.lat == null || startPoint.lon == null) errors.startPoint = 'Pilih titik awal';
@@ -30,13 +32,21 @@ export function validateItinerary({ placeIds = [], startPoint, startDate, days, 
     errors.startDate = 'Pilih tanggal mulai';
   } else if (today) {
     const offset = diffDays(today, startDate);
-    if (offset < 0 || offset > RULES.forecastDays) {
-      errors.startDate = `Tanggal mulai harus antara hari ini dan ${RULES.forecastDays} hari ke depan`;
-    }
+    // Boleh melewati jangkauan prakiraan cuaca (backend hanya menolak tanggal lampau); cuaca menyusul
+    if (offset < 0) errors.startDate = 'Tanggal mulai tidak boleh di masa lalu';
+    else if (offset > RULES.maxStartDays) errors.startDate = 'Tanggal mulai paling lambat 1 tahun ke depan';
   }
   const d = Number(days);
   if (!Number.isInteger(d) || d < 1 || d > RULES.maxDays) {
     errors.days = `Jumlah hari 1 sampai ${RULES.maxDays}`;
+  }
+  if (maxHours != null) {
+    const h = Number(maxHours);
+    if (!Number.isFinite(h) || h < RULES.minMaxHours || h > RULES.maxMaxHours) {
+      errors.maxHours = `Batas jam per hari ${RULES.minMaxHours} sampai ${RULES.maxMaxHours} jam`;
+    } else if (fill?.status === 'kurang') {
+      errors.maxHours = `Tempat yang dipilih baru mengisi sekitar ${Math.round((fill.perDayMin || 0) / 6) / 10} jam per hari. Tambah tempat atau kurangi batas jam.`;
+    }
   }
   return errors;
 }
