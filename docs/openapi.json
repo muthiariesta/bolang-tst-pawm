@@ -1411,6 +1411,355 @@
         }
       }
     },
+    "/api/agents": {
+      "get": {
+        "tags": [
+          "agen"
+        ],
+        "summary": "Daftar agen pemandu & transportasi mitra",
+        "description": "Agen aktif, yang paling banyak mencakup wilayah tempat-tempat di rencana diurutkan paling atas dan ditandai\n`recommended: true` (label \"Paling cocok\").",
+        "operationId": "list_agents_api_agents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pemandu",
+                    "transportasi"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "name": "place_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "place_id dipisah koma, untuk mengurutkan agen yang wilayah layanannya paling cocok",
+              "title": "Place Ids"
+            },
+            "description": "place_id dipisah koma, untuk mengurutkan agen yang wilayah layanannya paling cocok"
+          },
+          {
+            "name": "itinerary_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Atau ambil tempat dari itinerary ini (JWT pemilik)",
+              "title": "Itinerary Id"
+            },
+            "description": "Atau ambil tempat dari itinerary ini (JWT pemilik)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/{agent_id}": {
+      "get": {
+        "tags": [
+          "agen"
+        ],
+        "summary": "Detail agen",
+        "operationId": "get_agent_api_agents__agent_id__get",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/{agent_id}/contact": {
+      "post": {
+        "tags": [
+          "agen"
+        ],
+        "summary": "Link WhatsApp untuk menghubungi agen",
+        "description": "Mengembalikan link wa.me dengan pesan yang sudah terisi (tanggal, lama, dan tempat dari itinerary kalau ada).\nSetiap panggilan dicatat sebagai lead untuk mitra.",
+        "operationId": "contact_agent_api_agents__agent_id__contact_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactIn",
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/agents": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Semua agen + jumlah lead (JWT admin)",
+        "operationId": "admin_list_agents_api_admin_agents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Tambah agen mitra (JWT admin)",
+        "operationId": "create_agent_api_admin_agents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/agents/{agent_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ubah agen, termasuk menonaktifkan (JWT admin)",
+        "operationId": "patch_agent_api_admin_agents__agent_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Hapus agen (JWT admin)",
+        "description": "Itinerary yang memilih agen ini kembali tanpa agen. Catatan lead tetap disimpan untuk laporan.",
+        "operationId": "delete_agent_api_admin_agents__agent_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/templates": {
       "post": {
         "tags": [
@@ -1800,6 +2149,321 @@
         ],
         "title": "AddPlaceIn"
       },
+      "AgentIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "examples": [
+              "Sora Trip Bandung"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "services": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pemandu",
+                "transportasi"
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Services",
+            "examples": [
+              [
+                "pemandu",
+                "transportasi"
+              ]
+            ]
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle",
+            "examples": [
+              "Mobil 6 kursi"
+            ]
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From",
+            "examples": [
+              700000
+            ]
+          },
+          "price_unit": {
+            "type": "string",
+            "enum": [
+              "grup",
+              "orang"
+            ],
+            "title": "Price Unit",
+            "default": "grup"
+          },
+          "whatsapp": {
+            "type": "string",
+            "pattern": "^\\+?[0-9 -]{9,20}$",
+            "title": "Whatsapp",
+            "examples": [
+              "0812-3456-7890"
+            ]
+          },
+          "coverage": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Coverage",
+            "description": "Awalan kode wilayah yang dilayani. Kosong = seluruh Bandung Raya",
+            "examples": [
+              [
+                "32.73",
+                "32.17"
+              ]
+            ]
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": true
+          },
+          "trips_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trips Count",
+            "description": "Jumlah perjalanan menurut data mitra"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "services",
+          "whatsapp"
+        ],
+        "title": "AgentIn"
+      },
+      "AgentPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pemandu",
+                    "transportasi"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From"
+          },
+          "price_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "grup",
+                  "orang"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Unit"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[0-9 -]{9,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified"
+          },
+          "trips_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trips Count"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "title": "AgentPatch"
+      },
+      "ContactIn": {
+        "properties": {
+          "itinerary_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itinerary Id",
+            "description": "Isi pesan WhatsApp diambil dari itinerary ini"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People",
+            "description": "Jumlah orang"
+          }
+        },
+        "type": "object",
+        "title": "ContactIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1878,6 +2542,18 @@
             "type": "object",
             "title": "Visit Min",
             "description": "Ubah lama kunjungan per place_id (menit, 20-720)"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id",
+            "description": "Agen pemandu/transportasi yang dipilih (GET /agents)"
           }
         },
         "type": "object",
@@ -1949,6 +2625,18 @@
               }
             ],
             "title": "Status"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id",
+            "description": "Pilih agen (GET /agents). null = batalkan pilihan"
           }
         },
         "type": "object",

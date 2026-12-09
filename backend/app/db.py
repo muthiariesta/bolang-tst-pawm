@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS places(
 CREATE TABLE IF NOT EXISTS itineraries(
   id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL,
   params TEXT NOT NULL, order_ids TEXT NOT NULL, locked_ids TEXT NOT NULL, plan TEXT NOT NULL,
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, meals TEXT NOT NULL DEFAULT '[]');
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, meals TEXT NOT NULL DEFAULT '[]', agent_id TEXT);
 CREATE TABLE IF NOT EXISTS templates(
   id TEXT PRIMARY KEY, source_itinerary_id TEXT UNIQUE, days INTEGER NOT NULL,
   place_ids TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, partner_label TEXT,
@@ -30,6 +30,14 @@ CREATE TABLE IF NOT EXISTS api_keys(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prefix TEXT NOT NULL,
   key_hash TEXT UNIQUE NOT NULL, active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL, last_used_at TEXT);
+CREATE TABLE IF NOT EXISTS agents(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, services TEXT NOT NULL, vehicle TEXT,
+  price_from INTEGER, price_unit TEXT NOT NULL DEFAULT 'grup', whatsapp TEXT NOT NULL, coverage TEXT NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 1, trips_count INTEGER, active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS agent_leads(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER,
+  itinerary_id TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS api_usage(
   key_id INTEGER NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key_id, day));
 """
@@ -67,8 +75,11 @@ def init():
         if "title" not in tcols:  # template mitra punya judul dan deskripsi sendiri
             c.execute("ALTER TABLE templates ADD COLUMN title TEXT")
             c.execute("ALTER TABLE templates ADD COLUMN description TEXT")
-        if "meals" not in {r[1] for r in c.execute("PRAGMA table_info(itineraries)")}:  # stop kuliner dari Xplore
+        icols = {r[1] for r in c.execute("PRAGMA table_info(itineraries)")}
+        if "meals" not in icols:  # stop kuliner dari Xplore
             c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
+        if "agent_id" not in icols:  # agen pemandu/transportasi yang dipilih pengguna
+            c.execute("ALTER TABLE itineraries ADD COLUMN agent_id TEXT")
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
@@ -101,3 +112,11 @@ def place_dict(r) -> dict:
 
 def all_places(c) -> dict:
     return {r["id"]: place_dict(r) for r in c.execute("SELECT * FROM places")}
+
+def agent_dict(r) -> dict:
+    d = dict(r)
+    d["services"] = json.loads(d["services"])
+    d["coverage"] = json.loads(d["coverage"])
+    d["verified"] = bool(d["verified"])
+    d["active"] = bool(d["active"])
+    return d

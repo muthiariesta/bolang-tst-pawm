@@ -450,7 +450,7 @@ def test_migration_adds_meals_column(tmp_path, monkeypatch):
     s.commit(); s.close()
     monkeypatch.setattr(config, "DB_PATH", str(path))
     db.init()
-    assert "meals" in {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(itineraries)")}
+    assert {"meals", "agent_id"} <= {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(itineraries)")}
 
 
 def test_partner_template_and_promoted_place(c):
@@ -537,3 +537,54 @@ def test_admin_delete_place_and_released_template(c):
     assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 204
     assert t["id"] not in {x["id"] for x in c.get("/api/templates?limit=100").json()["data"]}
     assert c.get(f"/api/itineraries/{it['id']}", headers=h).status_code == 200
+
+
+def test_agents_flow(c):
+    from urllib.parse import unquote
+    adm, h, other = login(c, "admin@jr.test", "adminpass123"), user(c, "trip@b.co"), user(c, "trip2@b.co")
+    base = {"name": "Agen Uji Lembang", "services": ["pemandu", "transportasi"], "vehicle": "Mobil 6 kursi",
+            "price_from": 700000, "whatsapp": "0812-3456-7890", "coverage": ["32.17"]}
+    assert c.post("/api/admin/agents", headers=h, json=base).status_code == 403
+    assert c.post("/api/admin/agents", headers=adm, json={**base, "coverage": ["bandung"]}).status_code == 422
+    assert c.post("/api/admin/agents", headers=adm, json={**base, "services": ["kuliner"]}).status_code == 422
+    a1 = c.post("/api/admin/agents", headers=adm, json=base).json()
+    assert a1["whatsapp"] == "6281234567890" and a1["active"] and a1["services"] == ["pemandu", "transportasi"]
+    a2 = c.post("/api/admin/agents", headers=adm, json={**base, "name": "Agen Uji Kota", "services": ["pemandu"],
+                "price_from": 400000, "coverage": ["32.73"], "whatsapp": "+62 811 111 1111"}).json()
+    # daftar publik: tanpa nomor WA, yang paling cocok dengan wilayah rencana di atas
+    lst = c.get("/api/agents?place_ids=tangkuban-parahu,orchid-forest-cikole").json()["data"]
+    mine = [x for x in lst if x["id"] in (a1["id"], a2["id"])]
+    assert mine[0]["id"] == a1["id"] and mine[0]["recommended"] and "whatsapp" not in mine[0]
+    assert all(x["id"] != a1["id"] for x in c.get("/api/agents?service=transportasi").json()["data"]
+               if x["id"] == a2["id"])
+    assert a2["id"] not in {x["id"] for x in c.get("/api/agents?service=transportasi").json()["data"]}
+    # pilih agen saat membuat itinerary, lalu ganti & batalkan lewat PATCH
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate"], "start_point": START,
+                "start_date": next_weekday(1), "days": 2, "agent_id": a1["id"]}).json()
+    assert it["agent"]["id"] == a1["id"] and it["agent"]["vehicle"] == "Mobil 6 kursi"
+    url = f"/api/itineraries/{it['id']}"
+    assert c.patch(url, headers=h, json={"agent_id": "agt_tidakada"}).json()["error"] == "AGENT_NOT_FOUND"
+    assert c.patch(url, headers=h, json={"agent_id": a2["id"]}).json()["agent"]["id"] == a2["id"]
+    assert c.patch(url, headers=h, json={"agent_id": None}).json()["agent"] is None
+    assert c.patch(url, headers=h, json={"status": "selesai"}).json()["agent"] is None  # field lain tidak mengubah agen
+    assert c.get(f"/api/agents?itinerary_id={it['id']}", headers=other).status_code == 403
+    # hubungi lewat WhatsApp: pesan terisi dari itinerary
+    j = c.post(f"/api/agents/{a1['id']}/contact", headers=h, json={"itinerary_id": it["id"], "people": 4}).json()
+    assert j["whatsapp_url"].startswith("https://wa.me/6281234567890?text=")
+    assert "Gedung Sate" in unquote(j["whatsapp_url"]) and "4 orang" in j["message"]
+    assert c.post(f"/api/agents/{a1['id']}/contact").json()["whatsapp_url"].startswith("https://wa.me/")  # tanpa login
+    assert c.post(f"/api/agents/{a1['id']}/contact", json={"itinerary_id": it["id"]}).status_code == 401
+    # admin: edit, nonaktifkan, jumlah lead, hapus
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"price_from": 750000}).json()["price_from"] == 750000
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"coverage": ["xx"]}).status_code == 422
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"whatsapp": "08123"}).status_code == 422
+    c.patch(f"/api/admin/agents/{a2['id']}", headers=adm, json={"active": False})
+    assert a2["id"] not in {x["id"] for x in c.get("/api/agents").json()["data"]}
+    assert c.get(f"/api/agents/{a2['id']}").status_code == 404
+    rows = {x["id"]: x for x in c.get("/api/admin/agents", headers=adm).json()["data"]}
+    assert rows[a1["id"]]["leads"] == {"contact": 2, "select": 1} and rows[a2["id"]]["leads"]["select"] == 1
+    assert any(x["agent_id"] == a1["id"] and x["contacts"] == 2 for x in c.get("/api/admin/stats", headers=adm).json()["agent_leads"])
+    c.patch(url, headers=h, json={"agent_id": a1["id"]})
+    assert c.delete(f"/api/admin/agents/{a1['id']}", headers=adm).status_code == 204
+    assert c.get(url, headers=h).json()["agent"] is None
+    assert c.delete(f"/api/admin/agents/{a1['id']}", headers=adm).status_code == 404

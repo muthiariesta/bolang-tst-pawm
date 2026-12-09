@@ -41,6 +41,11 @@ def current_user(cred: HTTPAuthorizationCredentials = Depends(bearer)) -> dict:
     return {"id": int(claims["sub"]), "role": claims.get("role", "user")}
 
 
+def optional_user(cred: HTTPAuthorizationCredentials = Depends(bearer)):
+    """Pengguna kalau token dikirim dan valid; None kalau tanpa token (endpoint publik)."""
+    return current_user(cred) if cred else None
+
+
 def admin_user(user: dict = Depends(current_user)) -> dict:
     if user["role"] != "admin":
         raise AppError(403, "FORBIDDEN", "Aksi ini khusus admin.")
