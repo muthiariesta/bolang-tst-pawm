@@ -22,6 +22,7 @@ export const RULES = {
   minMaxHours: 3, // batas jam per hari paling sedikit 3 jam
   maxMaxHours: 12,
   rainThreshold: 70, // % → RAIN_RISK
+  altRadiusKm: 10, // usulan pengganti ruang tertutup paling jauh 10 km dari tempat yang diganti
   forecastDays: 15, // /weather: hari ini s.d. 15 hari ke depan
   maxStartDays: 365, // tanggal mulai boleh s.d. 1 tahun ke depan (cuaca menyusul saat masuk jangkauan prakiraan)
   alternativeRadiusKm: 10,

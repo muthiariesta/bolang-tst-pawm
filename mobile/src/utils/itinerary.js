@@ -113,14 +113,63 @@ export function buildReorderPayload(days) {
   };
 }
 
-// Semua place_id dalam itinerary (terjadwal + tidak terjadwal), dengan satu tempat diganti.
-export function replacePlaceIds(itinerary, oldId, newId) {
-  const ids = [
-    ...allStops(itinerary).map(stopPlaceId),
-    ...(itinerary?.unscheduled || []).map((u) => u.place_id ?? u.place_snapshot?.id).filter(Boolean),
+// Semua place_id dalam itinerary (terjadwal + tidak terjadwal)
+// Gabungan order dari server, stop terjadwal, dan tidak terjadwal (tanpa duplikat).
+export function itineraryPlaceIds(itinerary) {
+  return [
+    ...new Set([
+      ...(Array.isArray(itinerary?.order) ? itinerary.order : []),
+      ...allStops(itinerary).map(stopPlaceId),
+      ...(itinerary?.unscheduled || []).map((u) => u.place_id ?? u.place_snapshot?.id),
+    ].filter(Boolean)),
   ];
+}
+
+// Nama semua tempat di itinerary (huruf kecil), untuk mencegah usulan bernama sama dengan stop yang sudah ada
+export function itineraryPlaceNames(itinerary) {
+  return [
+    ...allStops(itinerary).map(stopName),
+    ...(itinerary?.unscheduled || []).map((u) => u.name ?? u.place_snapshot?.name),
+  ]
+    .filter(Boolean)
+    .map((n) => String(n).trim().toLowerCase());
+}
+
+// Semua place_id dalam itinerary (terjadwal + tidak terjadwal), dengan satu tempat diganti.
+// Stop kuliner Xplore (id "xplore:21", place_snapshot.source) tidak ikut: bukan tempat di Katalog Tempat,
+// dan backend menolak place_ids yang tidak ada di katalog (PLACE_NOT_FOUND). Kuliner dikirim ulang lewat /meals.
+export function isMealStop(stop) {
+  const id = String(stopPlaceId(stop) ?? '');
+  return Boolean(stop?.place_snapshot?.source) || id.startsWith('xplore:');
+}
+
+export function replacePlaceIds(itinerary, oldId, newId) {
+  const ids = Array.isArray(itinerary?.order) && itinerary.order.length
+    ? itinerary.order
+    : [
+        ...allStops(itinerary).filter((s) => !isMealStop(s)).map(stopPlaceId),
+        ...(itinerary?.unscheduled || []).map((u) => u.place_id ?? u.place_snapshot?.id).filter(Boolean),
+      ];
   const replaced = ids.map((id) => (id === oldId ? newId : id));
   return [...new Set(replaced)];
+}
+
+// Usulan pengganti ruang tertutup (Risiko Hujan), dihitung dari Katalog Tempat terbaru:
+// hanya tempat yang masih ada di katalog, ruang tertutup, berkoordinat, belum ada di itinerary,
+// dan paling jauh maxKm dari tempat yang diganti. Tempat unggulan didahulukan, lalu yang terdekat.
+export function indoorAlternatives(origin, places, excludeIds = [], { maxKm = 10, limit = 5, excludeNames = [] } = {}) {
+  const lat = Number(origin?.lat);
+  const lon = Number(origin?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+  const skip = new Set(excludeIds);
+  const skipNames = new Set(excludeNames.map((n) => String(n).trim().toLowerCase()));
+  return (places || [])
+    .filter((p) => p && p.id && p.name && p.outdoor === false && !skip.has(p.id) && !skipNames.has(p.name.trim().toLowerCase()))
+    .filter((p) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)))
+    .map((p) => ({ place_id: p.id, name: p.name, promoted: Boolean(p.promoted), distance_km: Math.round(haversineKm({ lat, lon }, { lat: Number(p.lat), lon: Number(p.lon) }) * 10) / 10 }))
+    .filter((a) => a.distance_km <= maxKm)
+    .sort((a, b) => b.promoted - a.promoted || a.distance_km - b.distance_km)
+    .slice(0, limit);
 }
 
 export function firstStopCategory(itinerary) {

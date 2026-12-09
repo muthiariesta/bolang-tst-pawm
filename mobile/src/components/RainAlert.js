@@ -54,7 +54,7 @@ export default function RainAlert({ probability, weather, placeName, alternative
           <View style={styles.tag}>
             <Icon name="warning" size={12} color={PALETTE.ink} />
             <AppText variant="caption" color={PALETTE.ink}>
-              RAIN_RISK
+              Risiko Hujan
             </AppText>
           </View>
           <AppText variant="h3" color="white">

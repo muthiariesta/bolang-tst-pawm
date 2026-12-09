@@ -1,4 +1,4 @@
-import { buildReorderPayload, itineraryTitle, legAfterStop, moveItem, rainWarning, reasonLabel, replacePlaceIds, statusOf, estimatePlan, fillStatus } from '../src/utils/itinerary';
+import { buildReorderPayload, indoorAlternatives, itineraryPlaceIds, itineraryPlaceNames, itineraryTitle, legAfterStop, moveItem, rainWarning, reasonLabel, replacePlaceIds, statusOf, estimatePlan, fillStatus } from '../src/utils/itinerary';
 import { validateItinerary } from '../src/utils/validators';
 
 const stop = (id, name, extra = {}) => ({ place_snapshot: { id, name }, arrival_time: '08:00', visit_min: 60, locked: false, ...extra });
@@ -76,4 +76,48 @@ describe('perkiraan isi batas jam per hari', () => {
     expect(validateItinerary({ ...base, maxHours: 3, fill: { status: 'kurang', perDayMin: 90 } }).maxHours).toBeTruthy();
     expect(validateItinerary({ ...base, maxHours: 3, fill: { status: 'pas', perDayMin: 175 } }).maxHours).toBe(undefined);
   });
+});
+
+test('usulan pengganti: hanya ruang tertutup di katalog, radius 10 km, belum di itinerary', () => {
+  const origin = { lat: -6.8325, lon: 107.6056 }; // Lembang
+  const places = [
+    { id: 'dekat', name: 'Museum Dekat', lat: -6.84, lon: 107.61, outdoor: false },
+    { id: 'unggulan', name: 'Galeri Unggulan', lat: -6.86, lon: 107.6, outdoor: false, promoted: true },
+    { id: 'jauh', name: 'Mal Jauh', lat: -6.95, lon: 107.65, outdoor: false }, // > 10 km
+    { id: 'terbuka', name: 'Taman', lat: -6.833, lon: 107.606, outdoor: true },
+    { id: 'sudah', name: 'Sudah Dipakai', lat: -6.833, lon: 107.606, outdoor: false },
+    { id: 'tanpa-koordinat', name: 'Tanpa Koordinat', outdoor: false },
+    { id: 'tanpa-nama', lat: -6.833, lon: 107.606, outdoor: false },
+  ];
+  const alts = indoorAlternatives(origin, places, ['sudah']);
+  expect(alts.map((a) => a.place_id)).toEqual(['unggulan', 'dekat']);
+  expect(alts.every((a) => a.distance_km <= 10)).toBe(true);
+  expect(indoorAlternatives(null, places)).toEqual([]);
+});
+
+test('ganti stop: stop kuliner Xplore tidak ikut ke place_ids (backend menolak PLACE_NOT_FOUND)', () => {
+  const it = {
+    day_plans: [{ stops: [stop('curug-dago', 'Curug Dago'), { place_snapshot: { id: 'xplore:21', name: 'Pasar Cihapit', source: 'bandung-xplore' } }, stop('museum-geologi', 'Museum Geologi')] }],
+    unscheduled: [],
+  };
+  expect(replacePlaceIds(it, 'curug-dago', 'pasar-baru')).toEqual(['pasar-baru', 'museum-geologi']);
+  // bila server mengirim order (hanya tempat katalog), itu yang dipakai
+  expect(replacePlaceIds({ ...it, order: ['museum-geologi', 'curug-dago'] }, 'curug-dago', 'pasar-baru')).toEqual(['museum-geologi', 'pasar-baru']);
+});
+
+test('usulan pengganti tidak memuat tempat yang sudah ada di itinerary (ID atau nama)', () => {
+  const it = {
+    order: ['curug-dago'],
+    day_plans: [{ stops: [stop('curug-dago', 'Curug Dago'), stop('pvj', 'Paris Van Java')] }],
+    unscheduled: [{ place_id: 'museum-geologi', name: 'Museum Geologi' }],
+  };
+  expect(itineraryPlaceIds(it).sort()).toEqual(['curug-dago', 'museum-geologi', 'pvj']);
+  const places = [
+    { id: 'pvj', name: 'Paris Van Java', lat: -6.89, lon: 107.6, outdoor: false },
+    { id: 'museum-geologi', name: 'Museum Geologi', lat: -6.9, lon: 107.62, outdoor: false },
+    { id: 'pvj-2', name: 'paris van java ', lat: -6.89, lon: 107.6, outdoor: false }, // nama sama, ID beda
+    { id: 'bip', name: 'Bandung Indah Plaza', lat: -6.908, lon: 107.611, outdoor: false },
+  ];
+  const alts = indoorAlternatives({ lat: -6.9, lon: 107.61 }, places, itineraryPlaceIds(it), { excludeNames: itineraryPlaceNames(it) });
+  expect(alts.map((a) => a.place_id)).toEqual(['bip']);
 });

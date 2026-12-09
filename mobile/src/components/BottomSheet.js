@@ -1,4 +1,4 @@
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, KeyboardAvoidingView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
 import { RADIUS } from '../theme/spacing';
@@ -10,14 +10,15 @@ import useResponsive from '../hooks/useResponsive';
 export default function BottomSheet({ children, onClose }) {
   const insets = useSafeAreaInsets();
   const { gutter } = useResponsive();
+  // KeyboardAvoidingView: lembar ikut naik saat keyboard muncul (mis. kolom Titik awal)
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Tutup" accessibilityRole="button" />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16, paddingHorizontal: gutter }]}>
         <View style={styles.handle} />
         <View style={styles.inner}>{children}</View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

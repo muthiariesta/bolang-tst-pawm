@@ -30,7 +30,7 @@ export default function ForecastRow({ weather, label, warnOutdoor = false }) {
           {prob != null ? `${prob}%` : '–'}
         </AppText>
         <AppText variant="caption" color={risky ? 'warning' : 'muted'}>
-          {risky ? 'RAIN_RISK' : 'peluang hujan'}
+          {risky ? 'Risiko Hujan' : 'peluang hujan'}
         </AppText>
       </View>
     </View>

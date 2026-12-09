@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Button from '../components/Button';
@@ -12,11 +12,13 @@ import UnderlineTabs from '../components/UnderlineTabs';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
+import { usePlan } from '../context/PlanContext';
 import { useToast } from '../context/ToastContext';
 import { getItineraries, getItinerary, deleteItinerary } from '../services/ApiService';
 import { departureLabel, formatDateRange, formatDateShort, toISODate } from '../utils/format';
-import { allStops, itineraryTitle, placeCount, statusOf, STATUS_LABELS } from '../utils/itinerary';
+import { allStops, itineraryTitle, placeCount, statusOf, STATUS_LABELS, titleFromNames } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
+import { onItinerariesChanged } from '../utils/appEvents';
 import { COLORS, STATUS_TONE } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 
@@ -37,7 +39,25 @@ export default function RencanaSayaScreen({ navigation }) {
   const [toDelete, setToDelete] = useState(null); // itinerary yang sedang dikonfirmasi untuk dihapus
   const [deleting, setDeleting] = useState(false);
   const toast = useToast();
+  const plan = usePlan();
   const today = toISODate();
+
+  // Draft yang belum disusun: tempat & kuliner yang dipilih lewat tombol + di kartu.
+  // Tampil paling atas; diketuk → Buat Itinerary untuk menyusunnya.
+  const pendingPlaces = plan.selectedIds.map((pid) => plan.placesById[pid] || { id: pid, name: pid });
+  const pendingCount = plan.count;
+  const pending =
+    pendingCount > 0 && filter !== 'selesai' ? (
+      <ListRowCard
+        place={pendingPlaces[0]}
+        title={titleFromNames([...pendingPlaces.map((p) => p.name), ...plan.foods.map((f) => f.name)], 'Rencana baru')}
+        meta={`${pendingCount} dipilih · belum disusun`}
+        metaIcon="create-outline"
+        status={{ label: STATUS_LABELS.draft, tone: STATUS_TONE.draft }}
+        onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)}
+        testID="pending-draft"
+      />
+    ) : null;
 
   // GET /itineraries hanya mengirim ringkasan (id, status, tanggal, jumlah hari) tanpa daftar tempat,
   // sehingga judul jatuh ke "Itinerary baru". Lengkapi tiap item dengan detailnya agar judul & foto
@@ -68,6 +88,21 @@ export default function RencanaSayaScreen({ navigation }) {
       else reload();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isLoggedIn]),
+  );
+
+  // Muat ulang juga saat layar lain mengubah itinerary (mis. admin menambah tempat ke draft),
+  // karena event fokus tidak selalu terpicu saat kembali dari layar di atas tab.
+  const latest = useRef({ isLoggedIn, data, refetch, reload });
+  latest.current = { isLoggedIn, data, refetch, reload };
+  useEffect(
+    () =>
+      onItinerariesChanged(() => {
+        const s = latest.current;
+        if (!s.isLoggedIn) return;
+        if (s.data) s.refetch();
+        else s.reload();
+      }),
+    [],
   );
 
   const items = useMemo(() => {
@@ -111,6 +146,7 @@ export default function RencanaSayaScreen({ navigation }) {
   const header = (
     <View style={styles.listHeader}>
       <UnderlineTabs items={FILTERS} value={filter} onChange={setFilter} />
+      {pending}
       {featured ? (
           <HeroCard
             place={allStops(featured)[0]?.place_snapshot}
@@ -168,7 +204,7 @@ export default function RencanaSayaScreen({ navigation }) {
         contentContainerStyle={{ paddingHorizontal: gutter - cellPad, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refetch} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
         ListEmptyComponent={
-          featured ? null : <StateView compact empty emptyIcon="calendar-outline" emptyTitle="Belum ada itinerary" emptyText="Ketuk hati di kartu Jelajahi lalu susun rencanamu." />
+          featured || pending ? null : <StateView compact empty emptyIcon="calendar-outline" emptyTitle="Belum ada itinerary" emptyText="Ketuk hati di kartu Jelajahi lalu susun rencanamu." />
         }
         renderItem={({ item }) => (
           <View style={{ width: `${100 / numColumns}%`, paddingHorizontal: cellPad, paddingVertical: 6 }}>

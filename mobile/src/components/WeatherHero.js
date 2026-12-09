@@ -100,7 +100,7 @@ export default function WeatherHero({ days = [], placeName, outdoor = false, lab
           <View style={styles.risk}>
             <Icon name="warning-outline" size={16} color={COLORS.warning} />
             <AppText variant="label" color="text" style={styles.flex}>
-              {`RAIN_RISK: peluang hujan ≥ ${RULES.rainThreshold}%. Pertimbangkan tempat ruang tertutup.`}
+              {`Risiko Hujan: peluang hujan ≥ ${RULES.rainThreshold}%. Pertimbangkan tempat ruang tertutup.`}
             </AppText>
           </View>
         ) : null}

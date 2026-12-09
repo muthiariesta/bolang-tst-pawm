@@ -188,7 +188,7 @@ export default function AdminTambahTempatScreen({ navigation, route }) {
 
       <CustomInput label="Deskripsi (opsional)" multiline value={values.description} onChangeText={handleChange('description')} maxLength={400} />
 
-      <ToggleRow title="Ruang terbuka" subtitle="Memicu RAIN_RISK bila peluang hujan ≥ 70%" value={values.outdoor} onValueChange={(v) => setValue('outdoor', v)} testID="toggle-outdoor" />
+      <ToggleRow title="Ruang terbuka" subtitle="Memicu Risiko Hujan bila peluang hujan ≥ 70%" value={values.outdoor} onValueChange={(v) => setValue('outdoor', v)} testID="toggle-outdoor" />
     </Screen>
   );
 }

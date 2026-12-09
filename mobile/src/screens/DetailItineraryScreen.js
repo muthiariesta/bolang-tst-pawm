@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { View, Share, StyleSheet } from 'react-native';
+import AddPlaceSheet from '../components/AddPlaceSheet';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import AppModal from '../components/AppModal';
+import DashedButton from '../components/DashedButton';
 import DayTabs from '../components/DayTabs';
 import DeleteItineraryModal from '../components/DeleteItineraryModal';
 import DraggableList from '../components/DraggableList';
@@ -25,11 +27,12 @@ import useApi from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useDialog } from '../context/DialogContext';
-import { getItinerary, updateItinerary, shareItinerary, deleteItinerary } from '../services/ApiService';
+import { addPlaceToItinerary, getItinerary, updateItinerary, shareItinerary, deleteItinerary } from '../services/ApiService';
 import { dayNameShort, formatDateLong, formatDateRange, formatDateShort } from '../utils/format';
 import {
   allStops,
   buildReorderPayload,
+  itineraryPlaceIds,
   itineraryTitle,
   legAfterStop,
   placeCount,
@@ -44,6 +47,7 @@ import {
 import { COLORS, STATUS_TONE } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 import { ROUTES } from '../navigation/routes';
+import { notifyItinerariesChanged } from '../utils/appEvents';
 
 // Figma 19 · Detail Itinerary — Timeline
 // Kartu ringkasan foto + tab Itinerary | Tempat | Cuaca | Peta.
@@ -73,6 +77,8 @@ export default function DetailItineraryScreen({ navigation, route }) {
   const toast = useToast();
   const dialog = useDialog();
   const [dragging, setDragging] = useState(false); // scroll layar dimatikan selama menyeret stop
+  const [adding, setAdding] = useState(false); // lembar "Tambah tempat"
+  const [addingId, setAddingId] = useState(null); // tempat yang sedang dikirim ke server
 
   if (!it) {
     return (
@@ -138,10 +144,10 @@ export default function DetailItineraryScreen({ navigation, route }) {
   const shareAsTemplate = async () => {
     const tpl = await run('share', () => withAuth(shareItinerary, id));
     if (tpl) {
-      dialog.alert('Dibagikan', 'Itinerary kini tampil di tab Template tanpa data pribadimu.', [
+      dialog.alert('Dibagikan', 'Itinerary kini tampil di tab Template', [
         { text: 'Oke', style: 'cancel' },
         { text: 'Lihat Template', onPress: () => navigation.navigate(ROUTES.MAIN, { screen: ROUTES.TEMPLATE }) },
-      ], { tone: 'primary', label: 'Template', icon: 'share-social-outline' });
+      ], { tone: 'primary', });
     }
   };
 
@@ -160,6 +166,28 @@ export default function DetailItineraryScreen({ navigation, route }) {
       toast.show({ tone: 'error', message: 'Gagal menghapus itinerary', detail: e.message });
     }
   };
+
+  // Tambah tempat dari Katalog Tempat ke akhir itinerary; server menghitung ulang jadwalnya.
+  const addPlace = async (p) => {
+    setAddingId(p.id);
+    try {
+      const result = await withAuth(addPlaceToItinerary, id, { place_id: p.id });
+      setData(result);
+      notifyItinerariesChanged();
+      const unscheduled = (result?.unscheduled || []).some((u) => (u.place_id ?? u.place_snapshot?.id) === p.id);
+      toast.show(
+        unscheduled
+          ? { tone: 'info', message: `${p.name} ditambahkan`, detail: 'Belum muat di jadwal, lihat bagian Tidak terjadwal' }
+          : { tone: 'success', message: `${p.name} ditambahkan ke rencana`, detail: `${placeCount(result)} tempat` },
+      );
+    } catch (e) {
+      toast.show({ tone: 'error', message: 'Gagal menambah tempat', detail: e.message });
+    } finally {
+      setAddingId(null);
+      setAdding(false); // ditutup juga saat gagal supaya notifikasinya terlihat
+    }
+  };
+  const addButton = <DashedButton title="Tambah tempat" onPress={() => setAdding(true)} testID="btn-add-place" />;
 
   // needs_refresh: hitung ulang dengan urutan yang sama
   const refreshData = async () => {
@@ -249,6 +277,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
           ))}
         </View>
       ) : null}
+      {!editing ? addButton : null}
     </>
   );
 
@@ -270,6 +299,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
           ))}
         </View>
       ))}
+      {addButton}
     </>
   );
 
@@ -389,6 +419,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
           Itinerary berstatus selesai bisa dibagikan sebagai template. Urutannya tetap bisa diubah setelahnya.
         </AppText>
       </AppModal>
+      <AddPlaceSheet visible={adding} onClose={() => setAdding(false)} excludeIds={itineraryPlaceIds(it)} onPick={addPlace} busyId={addingId} />
       <DeleteItineraryModal
         visible={confirmDel}
         title={title}

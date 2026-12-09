@@ -142,6 +142,12 @@ export function getItinerary(token, id) {
   return USE_DUMMY ? mock.getItinerary(token, id) : request(`/itineraries/${encodeURIComponent(id)}`, { token });
 }
 
+// Tambah tempat dari Katalog Tempat ke itinerary yang sudah ada (POST /itineraries/{id}/places).
+// body: { place_id, after_place_id? } (after_place_id kosong = di akhir). Balasan: itinerary yang dihitung ulang.
+export function addPlaceToItinerary(token, id, body) {
+  return USE_DUMMY ? mock.addPlaceToItinerary(token, id, body) : request(`/itineraries/${encodeURIComponent(id)}/places`, { method: 'POST', token, body });
+}
+
 // Tambah tempat makan dari Bandung Xplore ke itinerary yang sudah ada; balasannya itinerary yang dihitung ulang.
 // meal: { xplore_id, date?, after_place_id?, visit_min? } (date kosong = hari pertama, akhir hari)
 export function addMeal(token, id, meal) {

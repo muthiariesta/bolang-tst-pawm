@@ -286,6 +286,22 @@ export async function getItinerary(token, id) {
   return it;
 }
 
+// Tiruan POST /itineraries/{id}/places: tempat ditaruh di akhir lalu jadwal dihitung ulang.
+export async function addPlaceToItinerary(token, id, { place_id }) {
+  await wait(600);
+  userFromToken(token);
+  const idx = store.itineraries.findIndex((i) => i.id === id);
+  if (idx < 0) fail(404, 'NOT_FOUND');
+  if (!store.places.some((p) => p.id === place_id)) fail(404, 'PLACE_NOT_FOUND');
+  const it = store.itineraries[idx];
+  const order = it.place_ids || [];
+  if (order.includes(place_id)) fail(400, 'ALREADY_IN_ITINERARY');
+  if (order.length >= 30) fail(400, 'TOO_MANY_PLACES');
+  const next = [...order, place_id];
+  store.itineraries[idx] = { ...it, place_ids: next, needs_refresh: false, ...schedule({ ...it, place_ids: next }, { order: next }) };
+  return store.itineraries[idx];
+}
+
 // Tiruan POST /itineraries/{id}/meals: cukup dicatat di field meals (jadwal tidak dihitung ulang).
 export async function addMeal(token, id, meal) {
   await wait(300);

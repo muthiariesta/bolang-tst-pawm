@@ -36,7 +36,14 @@ export default function MenyusunScreen({ navigation, route }) {
   const addFoods = async (itinerary) => {
     let current = itinerary;
     for (let i = 0; i < foods.length; i += 1) {
-      const meal = { xplore_id: Number(foods[i].id), date: addDays(payload.start_date, i % (payload.days || 1)) };
+      // Dari itinerary lama (Usulan pengganti) tanggal, posisi & lama makan dipertahankan
+      const f = foods[i];
+      const meal = {
+        xplore_id: Number(f.xplore_id ?? f.id),
+        date: f.date || addDays(payload.start_date, i % (payload.days || 1)),
+        ...(f.after_place_id ? { after_place_id: f.after_place_id } : {}),
+        ...(f.visit_min ? { visit_min: f.visit_min } : {}),
+      };
       try {
         current = (await withAuth(addMeal, current.id, meal)) || current;
       } catch {

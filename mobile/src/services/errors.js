@@ -14,6 +14,8 @@ export const FRIENDLY_MESSAGES = {
   PLACE_NOT_FOUND: 'Tempat tidak ditemukan di Katalog Tempat.',
   VALIDATION_ERROR: 'Data belum lengkap atau tidak valid.',
   INVALID_ORDER: 'Urutan stop tidak valid.',
+  ALREADY_IN_ITINERARY: 'Tempat ini sudah ada di itinerary.',
+  TOO_MANY_PLACES: 'Itinerary maksimal berisi 30 tempat.',
   DATE_OUT_OF_RANGE: 'Tanggal mulai tidak boleh di masa lalu.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
   UPSTREAM_UNAVAILABLE: 'Data cuaca sedang tidak tersedia.',

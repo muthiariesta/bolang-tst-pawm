@@ -1,4 +1,5 @@
-import { View, ScrollView, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { View, ScrollView, KeyboardAvoidingView, Keyboard, TextInput, RefreshControl, StyleSheet } from 'react-native';
 import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 import useResponsive from '../hooks/useResponsive';
@@ -23,10 +24,37 @@ export default function Screen({
   scrollEnabled = true, // dimatikan sementara saat menyeret item (drag and drop)
 }) {
   const { gutter } = useResponsive();
+  const scrollRef = useRef(null);
+
+  // Saat keyboard muncul, gulir supaya kolom yang sedang diketik tetap terlihat di atas keyboard
+  useEffect(() => {
+    if (!keyboard || !scroll) return undefined;
+    let timer;
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput?.();
+        const sv = scrollRef.current;
+        const content = sv?.getInnerViewRef?.();
+        if (!input || !content) return;
+        try {
+          input.measureLayout(content, (_x, y) => sv.scrollTo({ y: Math.max(0, y - 120), animated: true }), () => {});
+        } catch {
+          // kolom bukan bagian dari ScrollView ini (mis. di dalam Modal)
+        }
+      }, 60);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [keyboard, scroll]);
+
   const inner = [styles.inner, { maxWidth, gap, paddingHorizontal: padded ? gutter : 0 }, contentStyle];
 
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       style={styles.flex}
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
@@ -51,8 +79,9 @@ export default function Screen({
   );
 
   if (!keyboard) return content;
+  // padding di iOS dan Android: dengan edge-to-edge, Android tidak lagi mengecilkan layar saat keyboard muncul
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.flex} behavior="padding">
       {content}
     </KeyboardAvoidingView>
   );
