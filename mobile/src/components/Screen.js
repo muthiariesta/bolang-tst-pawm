@@ -20,6 +20,7 @@ export default function Screen({
   onRefresh,
   backgroundColor = COLORS.background,
   contentStyle,
+  scrollEnabled = true, // dimatikan sementara saat menyeret item (drag and drop)
 }) {
   const { gutter } = useResponsive();
   const inner = [styles.inner, { maxWidth, gap, paddingHorizontal: padded ? gutter : 0 }, contentStyle];
@@ -29,6 +30,7 @@ export default function Screen({
       style={styles.flex}
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={scrollEnabled}
       showsVerticalScrollIndicator={false}
       refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} /> : undefined}
     >

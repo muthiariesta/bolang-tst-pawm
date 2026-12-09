@@ -28,4 +28,25 @@ export function getFallbackImage(place) {
   return LOCAL[cat.image] || LOCAL.tebing;
 }
 
+// Kuliner dari Xplor Bandung tidak membawa foto. Kartu kuliner memakai foto lokal menurut jenis masakan:
+// jajanan, kafe, kopi, dan camilan → foto jajanan; selain itu → foto makanan berat (Figma 23).
+const FOOD_LOCAL = {
+  jajanan: require('../../assets/images/food/jajanan.jpg'),
+  makananBerat: require('../../assets/images/food/makanan-berat.jpg'),
+};
+
+export function getFoodImageKey(food) {
+  return /jajan|kafe|kopi|camil|minum|snack|dessert|es /i.test(String(food?.cuisine || '')) ? 'jajanan' : 'makananBerat';
+}
+
+export function getFoodImage(food) {
+  const url = food?.photo?.url || food?.image_url;
+  if (url) return { uri: url };
+  return FOOD_LOCAL[getFoodImageKey(food)];
+}
+
+export function getFoodFallbackImage(food) {
+  return FOOD_LOCAL[getFoodImageKey(food)];
+}
+
 export const ILLUSTRATION = require('../../assets/images/illustration.png');

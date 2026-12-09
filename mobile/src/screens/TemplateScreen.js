@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { View, FlatList, Alert, StyleSheet } from 'react-native';
+import { View, FlatList, StyleSheet } from 'react-native';
+import AppModal from '../components/AppModal';
 import AppText from '../components/AppText';
 import CategoryChips from '../components/CategoryChips';
 import HeaderBar from '../components/HeaderBar';
@@ -11,7 +12,9 @@ import TemplateCard from '../components/TemplateCard';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { getPlaces, getTemplates } from '../services/ApiService';
+import { templateTitle } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
+import { COLORS, PALETTE } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 
 const DAY_FILTERS = [
@@ -26,6 +29,7 @@ export default function TemplateScreen({ navigation }) {
   const { gutter, columns } = useResponsive();
   const numColumns = columns(1, 2, 3);
   const [days, setDays] = useState('all');
+  const [open, setOpen] = useState(null); // template yang sedang dilihat (modal Figma 25)
 
   const { data, loading, error, refreshing, refetch, reload } = useApi(() => getTemplates(), []);
   const { data: catalog } = useApi(() => getPlaces(), []);
@@ -41,19 +45,56 @@ export default function TemplateScreen({ navigation }) {
     [all, days],
   );
 
-  const applyTemplate = (t) => {
-    const names = (t.place_ids || []).map((id) => byId[id]?.name || id);
-    Alert.alert(t.title || 'Template', `${t.days} hari · ${names.length} tempat\n\n${names.join(' • ')}`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Pakai template', onPress: () => navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: t.place_ids, days: t.days, title: t.title } }) },
-    ]);
+  const applyTemplate = (t) => setOpen(t);
+  const startFromTemplate = (t) => {
+    setOpen(null);
+    navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: t.place_ids, days: t.days, title: templateTitle(t, byId) } });
   };
+  const openStops = (open?.place_ids || []).map((id) => byId[id] || { id, name: id });
+
+  const templateModal = (
+    <AppModal
+      visible={!!open}
+      onClose={() => setOpen(null)}
+      tone="primary"
+      label={open?.partner_label || 'Template perjalanan'}
+      labelIcon="reader-outline"
+      title={open ? templateTitle(open, byId) : ''}
+      highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat, urutan siap pakai` } : null}
+      primary={open ? { title: 'Pakai template', icon: 'copy-outline', onPress: () => startFromTemplate(open), testID: 'btn-use-template' } : null}
+      testID="template-modal"
+    >
+      {/* Urutan kunjungan: nomor dipakai karena ini memang urutan rute */}
+      <View style={styles.stops}>
+        {openStops.map((p, i) => (
+          <View key={p.id} style={styles.stop}>
+            <View style={styles.num}>
+              <AppText variant="label" color="primaryDark">
+                {i + 1}
+              </AppText>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="title" numberOfLines={1}>
+                {p.name}
+              </AppText>
+              {p.region_name ? (
+                <AppText variant="caption" color="muted" numberOfLines={1}>
+                  {p.region_name}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
+    </AppModal>
+  );
 
   if (loading && !data) {
     return (
       <View style={styles.root}>
         <HeaderBar large title="Template" subtitle="Rencana selesai yang bisa dipakai ulang" />
         <StateView loading />
+        {templateModal}
       </View>
     );
   }
@@ -77,7 +118,7 @@ export default function TemplateScreen({ navigation }) {
             showsHorizontalScrollIndicator={false}
             style={{ marginHorizontal: -gutter }}
             contentContainerStyle={[styles.hList, { paddingHorizontal: gutter }]}
-            renderItem={({ item }) => <TemplateCard template={item} coverPlace={byId[item.place_ids?.[0]]} onPress={() => applyTemplate(item)} />}
+            renderItem={({ item }) => <TemplateCard template={item} title={templateTitle(item, byId)} coverPlace={byId[item.place_ids?.[0]]} onPress={() => applyTemplate(item)} />}
           />
           <AppText variant="caption" color="muted">
             Rute unggulan mitra selalu berlabel dan tidak otomatis berada di urutan teratas hasil pencarian.
@@ -91,13 +132,14 @@ export default function TemplateScreen({ navigation }) {
         <View style={styles.grid}>
           {publicList.map((t) => (
             <View key={t.id} style={{ width: `${100 / numColumns}%`, padding: numColumns > 1 ? 6 : 0, paddingVertical: 6 }}>
-              <ListRowCard place={byId[t.place_ids?.[0]]} title={t.title || 'Template perjalanan'} meta={`${t.days} hari · ${t.place_ids?.length || 0} tempat`} onPress={() => applyTemplate(t)} />
+              <ListRowCard place={byId[t.place_ids?.[0]]} title={templateTitle(t, byId)} meta={`${t.days} hari · ${t.place_ids?.length || 0} tempat`} onPress={() => applyTemplate(t)} />
             </View>
           ))}
         </View>
       ) : (
         <StateView compact empty emptyIcon="reader-outline" emptyTitle="Belum ada template" emptyText="Tandai itinerary selesai lalu bagikan agar tampil di sini." />
       )}
+      {templateModal}
     </Screen>
   );
 }
@@ -106,4 +148,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   hList: { gap: 12, paddingVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  stops: { gap: 10 },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: PALETTE.green50, borderWidth: 1, borderColor: COLORS.primaryTint, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1 },
 });

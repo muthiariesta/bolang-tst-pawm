@@ -1,35 +1,36 @@
 import { useState } from 'react';
-import { View, Alert, Share, Pressable, StyleSheet } from 'react-native';
+import { View, Alert, Share, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import AppModal from '../components/AppModal';
 import DayTabs from '../components/DayTabs';
-import EventAnnouncement from '../components/EventAnnouncement';
-import ForecastRow from '../components/ForecastRow';
+import DeleteItineraryModal from '../components/DeleteItineraryModal';
+import DraggableList from '../components/DraggableList';
 import HeaderBar from '../components/HeaderBar';
 import HeroCard from '../components/HeroCard';
-import Icon from '../components/Icon';
 import IconButton from '../components/IconButton';
 import InfoNote from '../components/InfoNote';
 import ListRowCard from '../components/ListRowCard';
 import PlaceImage from '../components/PlaceImage';
 import RainAlert from '../components/RainAlert';
-import RouteMap from '../components/RouteMap';
+import InteractiveMap from '../components/InteractiveMap';
 import Screen from '../components/Screen';
 import StateView from '../components/StateView';
 import StopItem from '../components/StopItem';
 import UnderlineTabs from '../components/UnderlineTabs';
 import WeatherChip from '../components/WeatherChip';
+import WeatherHero from '../components/WeatherHero';
 import useApi from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
-import { getItinerary, updateItinerary, shareItinerary, deleteItinerary, getEvents } from '../services/ApiService';
-import { addDays, dayNameShort, formatDateLong, formatDateRange, formatDateShort, relativeDayLabel } from '../utils/format';
+import { useToast } from '../context/ToastContext';
+import { getItinerary, updateItinerary, shareItinerary, deleteItinerary } from '../services/ApiService';
+import { dayNameShort, formatDateLong, formatDateRange, formatDateShort } from '../utils/format';
 import {
   allStops,
   buildReorderPayload,
   itineraryTitle,
   legAfterStop,
-  moveItem,
   placeCount,
   rainWarning,
   reasonLabel,
@@ -40,13 +41,12 @@ import {
   travelModeLabel,
 } from '../utils/itinerary';
 import { COLORS, STATUS_TONE } from '../theme/colors';
-import { SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 import { ROUTES } from '../navigation/routes';
 
 // Figma 19 · Detail Itinerary — Timeline
 // Kartu ringkasan foto + tab Itinerary | Tempat | Cuaca | Peta.
-//   Itinerary : semua hari dalam satu timeline (cuaca per hari, RAIN_RISK, pengumuman acara di tanggal itu), lalu tidak terjadwal
+//   Itinerary : semua hari dalam satu timeline (cuaca per hari; bila RAIN_RISK, cuaca digabung ke kartu peringatan), lalu tidak terjadwal
 //   Tempat    : daftar tempat per hari · Cuaca : prakiraan per hari · Peta : rute OpenStreetMap per hari
 // US-03 (rute & cuaca), US-04 (ubah urutan & kunci), US-06 (bagikan), hapus itinerary.
 const TABS = [
@@ -63,14 +63,14 @@ export default function DetailItineraryScreen({ navigation, route }) {
 
   const [tab, setTab] = useState('itinerary');
   const [mapDay, setMapDay] = useState(0);
+  const [weatherDay, setWeatherDay] = useState(0); // hari yang ditampilkan di tab Cuaca
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null); // salinan stop semua hari saat mode ubah urutan
   const [busy, setBusy] = useState(null); // 'save' | 'finish' | 'share' | 'refresh' | 'delete'
-
-  // Acara budaya selama rentang itinerary (sekali ambil, lalu disaring per hari)
-  const startDate = it?.start_date;
-  const totalDays = it?.days || 1;
-  const events = useApi(() => (startDate ? getEvents(null, startDate, addDays(startDate, totalDays - 1)) : Promise.resolve([])), [startDate, totalDays]);
+  const [confirmDone, setConfirmDone] = useState(false); // pop-up "Tandai selesai"
+  const [confirmDel, setConfirmDel] = useState(false); // pop-up hapus itinerary
+  const toast = useToast();
+  const [dragging, setDragging] = useState(false); // scroll layar dimatikan selama menyeret stop
 
   if (!it) {
     return (
@@ -85,15 +85,8 @@ export default function DetailItineraryScreen({ navigation, route }) {
   const status = statusOf(it);
   const title = itineraryTitle(it);
   const cover = allStops(it)[0]?.place_snapshot;
-  const updated = it.updated_at || it.created_at;
-  const subtitle = [STATUS_LABELS[status], updated ? `diperbarui ${relativeDayLabel(String(updated).slice(0, 10)).toLowerCase()}` : null].filter(Boolean).join(' · ');
+  const subtitle = STATUS_LABELS[status];
 
-  const eventsOn = (dayPlan) => {
-    const regions = [...new Set((dayPlan.stops || []).map((s) => String(s.place_snapshot?.region_code || '').slice(0, 5)).filter(Boolean))];
-    const ids = (dayPlan.stops || []).map(stopPlaceId);
-    return (events.data || []).filter((e) => e.date === dayPlan.date && (ids.includes(e.place_id) || regions.some((r) => String(e.region_code || '').startsWith(r))));
-  };
-  const showEvent = (e) => Alert.alert(e.title, [e.summary, e.time ? `Mulai pukul ${e.time}` : null].filter(Boolean).join('\n\n'));
 
   // ---- aksi ---------------------------------------------------------------
   const run = async (key, fn, successMsg) => {
@@ -116,7 +109,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
     setEditing(true);
   };
 
-  const move = (dayIndex, index, dir) => setDraft((prev) => prev.map((list, di) => (di === dayIndex ? moveItem(list, index, index + dir) : list)));
+  const reorderDay = (dayIndex, next) => setDraft((prev) => prev.map((list, di) => (di === dayIndex ? next : list)));
   const toggleLock = (dayIndex, index) =>
     setDraft((prev) => prev.map((list, di) => (di === dayIndex ? list.map((s, si) => (si === index ? { ...s, locked: !s.locked } : s)) : list)));
 
@@ -128,17 +121,16 @@ export default function DetailItineraryScreen({ navigation, route }) {
     }
   };
 
-  const markDone = () =>
-    Alert.alert('Tandai selesai?', 'Itinerary berstatus selesai bisa dibagikan sebagai template.', [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Tandai selesai',
-        onPress: async () => {
-          const result = await run('finish', () => withAuth(updateItinerary, id, { status: 'selesai' }));
-          if (result) setData(result);
-        },
-      },
-    ]);
+  // Pop-up konfirmasi bergaya Bolang (AppModal), bukan Alert bawaan
+  const markDone = () => setConfirmDone(true);
+  const confirmMarkDone = async () => {
+    const result = await run('finish', () => withAuth(updateItinerary, id, { status: 'selesai' }));
+    setConfirmDone(false);
+    if (result) {
+      setData(result);
+      toast.show({ tone: 'success', message: 'Itinerary ditandai selesai', detail: 'Sekarang bisa dibagikan sebagai template' });
+    }
+  };
 
   const shareAsTemplate = async () => {
     const tpl = await run('share', () => withAuth(shareItinerary, id));
@@ -150,25 +142,21 @@ export default function DetailItineraryScreen({ navigation, route }) {
     }
   };
 
-  // Hapus permanen, lalu kembali ke daftar (Rencana saya memuat ulang saat fokus)
-  const confirmDelete = () =>
-    Alert.alert('Hapus itinerary?', `"${title}" akan dihapus permanen. Template yang sudah dibagikan tidak ikut terhapus.`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: async () => {
-          setBusy('delete');
-          try {
-            await withAuth(deleteItinerary, id);
-            navigation.goBack();
-          } catch (e) {
-            setBusy(null);
-            Alert.alert('Gagal menghapus', e.message);
-          }
-        },
-      },
-    ]);
+  // Hapus permanen lewat pop-up Bolang, lalu kembali ke daftar (Rencana saya memuat ulang saat fokus)
+  const confirmDelete = () => setConfirmDel(true);
+  const doDelete = async () => {
+    setBusy('delete');
+    try {
+      await withAuth(deleteItinerary, id);
+      setConfirmDel(false);
+      toast.show({ tone: 'remove', message: 'Itinerary dihapus', detail: title });
+      navigation.goBack();
+    } catch (e) {
+      setBusy(null);
+      setConfirmDel(false);
+      toast.show({ tone: 'error', message: 'Gagal menghapus itinerary', detail: e.message });
+    }
+  };
 
   // needs_refresh: hitung ulang dengan urutan yang sama
   const refreshData = async () => {
@@ -200,43 +188,37 @@ export default function DetailItineraryScreen({ navigation, route }) {
 
   const timeline = (
     <>
-      {editing ? (
-        <InfoNote tone="purple" icon="swap-vertical-outline">
-          Ubah urutan dengan tombol panah. Stop yang dikunci tidak dipindahkan saat jadwal dihitung ulang.
-        </InfoNote>
-      ) : null}
-
       {dayPlans.map((dayPlan, di) => {
         const stops = editing ? draft[di] : dayPlan.stops || [];
         const warning = rainWarning(dayPlan);
         return (
           <View key={dayPlan.date || di} style={styles.day}>
-            {dayHeader(dayPlan, di)}
-            {!editing ? <EventAnnouncement title={`Ada acara budaya di ${formatDateShort(dayPlan.date)}`} events={eventsOn(dayPlan)} onPressEvent={showEvent} /> : null}
+            {/* bila ada RAIN_RISK, info cuaca digabung ke kartu peringatan (chip di samping judul hari disembunyikan) */}
+            {dayHeader(dayPlan, di, !(warning && !editing))}
             {warning && !editing ? (
               <RainAlert
                 probability={dayPlan.weather?.precipitation_probability ?? 70}
+                weather={dayPlan.weather}
+                placeName={stopName((dayPlan.stops || []).find((s) => stopPlaceId(s) === warning.place_id))}
                 alternativesCount={warning.alternatives?.length || 0}
                 onPress={() => navigation.navigate(ROUTES.USULAN_PENGGANTI, { itinerary: it, warning })}
               />
             ) : null}
-            {stops.length ? (
+            {stops.length && editing ? (
+              <DraggableList
+                items={stops}
+                keyOf={(s) => stopPlaceId(s)}
+                isLocked={(s) => Boolean(s.locked)}
+                onReorder={(next) => reorderDay(di, next)}
+                onDragChange={setDragging}
+                renderItem={(s, i, { dragHandlers, active }) => (
+                  <StopItem stop={s} index={i} isLast={i === stops.length - 1} editing dragHandlers={dragHandlers} active={active} onToggleLock={() => toggleLock(di, i)} />
+                )}
+              />
+            ) : stops.length ? (
               <View>
                 {stops.map((s, i) => (
-                  <StopItem
-                    key={stopPlaceId(s)}
-                    stop={s}
-                    index={i}
-                    leg={editing ? null : legAfterStop(dayPlan, i)}
-                    isLast={i === stops.length - 1}
-                    editing={editing}
-                    canMoveUp={i > 0}
-                    canMoveDown={i < stops.length - 1}
-                    onMoveUp={() => move(di, i, -1)}
-                    onMoveDown={() => move(di, i, 1)}
-                    onToggleLock={() => toggleLock(di, i)}
-                    onPress={() => openPlace(s)}
-                  />
+                  <StopItem key={stopPlaceId(s)} stop={s} index={i} leg={legAfterStop(dayPlan, i)} isLast={i === stops.length - 1} onPress={() => openPlace(s)} />
                 ))}
               </View>
             ) : (
@@ -279,7 +261,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
               title={`${i + 1}. ${stopName(s)}`}
               meta={`${s.start_time || s.arrival_time || '--:--'} · ${s.visit_min} mnt`}
               metaIcon="time-outline"
-              status={s.locked ? { label: 'Dikunci', tone: 'purple' } : null}
+              titleIcon={s.locked ? 'lock-closed' : null}
               onPress={() => openPlace(s)}
             />
           ))}
@@ -288,24 +270,47 @@ export default function DetailItineraryScreen({ navigation, route }) {
     </>
   );
 
+  // Tampilan cuaca sama dengan Detail Tempat (WeatherHero), satu pil per hari itinerary
+  const cuacaDays = dayPlans.map((d) => ({ date: d.date, ...(d.weather || {}) }));
+  const weatherIndex = Math.min(weatherDay, Math.max(dayPlans.length - 1, 0));
   const cuaca = (
     <>
-      <AppText variant="bodySm" color="textSecondary">
-        Prakiraan per hari di lokasi itinerary. Hari dengan tempat ruang terbuka dan peluang hujan tinggi ditandai RAIN_RISK.
-      </AppText>
-      <View style={styles.list}>
-        {dayPlans.map((d, i) => (
-          <ForecastRow key={d.date || i} label={`Hari ${i + 1}`} weather={d.weather ? { date: d.date, ...d.weather } : { date: d.date }} warnOutdoor={(d.stops || []).some((s) => s.place_snapshot?.outdoor)} />
-        ))}
-      </View>
+      {dayPlans.length > 1 ? <DayTabs count={dayPlans.length} selected={weatherIndex} onSelect={setWeatherDay} /> : null}
+      {dayPlans.some((d) => d.weather) ? (
+        <WeatherHero
+          days={cuacaDays}
+          labels={dayPlans.map((d, i) => `Hari ${i + 1}`)}
+          selected={weatherIndex}
+          showStrip={false}
+          placeName={stopName(dayPlans[weatherIndex]?.stops?.[0]) || title}
+          outdoor={(dayPlans[weatherIndex]?.stops || []).some((s) => s.place_snapshot?.outdoor)}
+        />
+      ) : (
+        <InfoNote tone="neutral" icon="cloud-offline-outline">
+          Prakiraan cuaca belum tersedia. Cuaca muncul paling lambat 16 hari sebelum tanggal berangkat.
+        </InfoNote>
+      )}
     </>
   );
 
   const mapIndex = Math.min(mapDay, Math.max(dayPlans.length - 1, 0));
+  const dayStops = dayPlans[mapIndex]?.stops || [];
+  const hasStart = Number.isFinite(Number(it.start_point?.lat)) && Number.isFinite(Number(it.start_point?.lon));
   const peta = (
     <>
       {dayPlans.length > 1 ? <DayTabs count={dayPlans.length} selected={mapIndex} onSelect={setMapDay} /> : null}
-      <RouteMap stops={dayPlans[mapIndex]?.stops || []} start={it.start_point} travelMode={it.travel_mode || 'driving'} height={320} />
+      {/* Peta OpenStreetMap: pin = titik mulai, angka = urutan kunjungan (ungu = dikunci), garis = urutan rute */}
+      <InteractiveMap
+        title={`Rute hari ${mapIndex + 1}`}
+        markers={[
+          ...(dayStops.map((s, i) => ({ lat: s.place_snapshot?.lat, lon: s.place_snapshot?.lon, label: i + 1, color: s.locked ? COLORS.accent : COLORS.primary }))),
+          ...(hasStart ? [{ lat: it.start_point.lat, lon: it.start_point.lon, color: COLORS.accent, pin: true }] : []),
+        ]}
+        line={[...(hasStart ? [it.start_point] : []), ...dayStops.map((s) => ({ lat: s.place_snapshot?.lat, lon: s.place_snapshot?.lon }))]}
+        dashed
+        height={320}
+        accessibilityLabel={`Peta rute hari ${mapIndex + 1}, ${dayStops.length} tempat`}
+      />
     </>
   );
 
@@ -327,6 +332,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
   return (
     <View style={styles.root}>
       <Screen
+        scrollEnabled={!dragging}
         maxWidth={MAX_WIDTH.content}
         refreshing={refreshing}
         onRefresh={editing ? undefined : refetch}
@@ -365,14 +371,31 @@ export default function DetailItineraryScreen({ navigation, route }) {
         {editing || tab === 'itinerary' ? timeline : tab === 'tempat' ? tempat : tab === 'cuaca' ? cuaca : peta}
       </Screen>
 
-      {tab === 'itinerary' && !editing ? (
-        <Pressable onPress={() => setTab('peta')} style={styles.mapPill} accessibilityRole="button" accessibilityLabel="Lihat peta rute">
-          <Icon name="location-outline" size={18} color="primaryDark" />
-          <AppText variant="label" color="primaryDark">
-            Lihat peta
-          </AppText>
-        </Pressable>
-      ) : null}
+
+      <AppModal
+        visible={confirmDone}
+        onClose={() => setConfirmDone(false)}
+        tone="primary"
+        label="Tandai selesai"
+        labelIcon="checkmark-done-outline"
+        title="Perjalanan ini sudah selesai?"
+        meta={[{ icon: 'map-outline', text: title, strong: true }, { icon: 'calendar-outline', text: formatDateRange(it.start_date, it.days), strong: true }]}
+        primary={{ title: 'Ya, tandai selesai', icon: 'checkmark', onPress: confirmMarkDone, loading: busy === 'finish', testID: 'btn-confirm-done' }}
+        secondary={{ title: 'Batal', onPress: () => setConfirmDone(false), testID: 'btn-cancel-done' }}
+        testID="done-modal"
+      >
+        <AppText variant="body" color="textSecondary" align="center">
+          Itinerary berstatus selesai bisa dibagikan sebagai template di tab Template, tanpa data pribadimu. Urutannya tetap bisa diubah setelahnya.
+        </AppText>
+      </AppModal>
+      <DeleteItineraryModal
+        visible={confirmDel}
+        title={title}
+        dateLabel={formatDateRange(it.start_date, it.days)}
+        loading={busy === 'delete'}
+        onConfirm={doDelete}
+        onClose={() => setConfirmDel(false)}
+      />
     </View>
   );
 }
@@ -388,17 +411,4 @@ const styles = StyleSheet.create({
   unschedCard: { borderStyle: 'dashed', borderColor: COLORS.warning },
   unsched: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   unschedImg: { width: 48, height: 48 },
-  mapPill: {
-    position: 'absolute',
-    right: 20,
-    bottom: 110,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: COLORS.card,
-    ...SHADOW.float,
-  },
 });

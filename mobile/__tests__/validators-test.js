@@ -27,8 +27,10 @@ describe('validateItinerary', () => {
   test('tanpa tempat -> error places', () => {
     expect(validateItinerary({ ...base, placeIds: [] }).places).toBeTruthy();
   });
-  test('tanggal lebih dari 15 hari ke depan ditolak (DATE_OUT_OF_RANGE)', () => {
-    expect(validateItinerary({ ...base, startDate: '2026-12-31' }).startDate).toMatch(/15 hari/);
+  test('tanggal lampau ditolak, lewat jangkauan cuaca boleh, lebih dari 1 tahun ditolak', () => {
+    expect(validateItinerary({ ...base, startDate: '2026-11-21' }).startDate).toMatch(/masa lalu/);
+    expect(validateItinerary({ ...base, startDate: '2026-12-31' }).startDate).toBe(undefined);
+    expect(validateItinerary({ ...base, startDate: '2027-11-23' }).startDate).toMatch(/1 tahun/);
   });
   test('jumlah hari di luar 1-7 ditolak', () => {
     expect(validateItinerary({ ...base, days: 0 }).days).toBeTruthy();

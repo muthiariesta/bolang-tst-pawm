@@ -1,22 +1,31 @@
 // Layanan terbuka berbasis OpenStreetMap yang dipanggil langsung dari aplikasi:
-//   • Tile peta      → tile.openstreetmap.org  (gambar 256 px, dipakai komponen OsmMap)
+//   • Tile peta      → OpenStreetMap gaya Humanitarian (server komunitas OSM France, tanpa API key,
+//                      gambar 256 px, dipakai komponen OsmMap).
+//                      tile.openstreetmap.org tidak dipakai: server itu memblokir aplikasi seluler
+//                      ("Access blocked"). CARTO juga tidak dipakai: sejak 25 Sep 2026 wajib API key.
+//                      Bisa diganti lewat EXPO_PUBLIC_OSM_TILE_URL di mobile/.env; bila memakai CARTO,
+//                      isi juga EXPO_PUBLIC_CARTO_API_KEY (ditambahkan otomatis sebagai ?key=).
 //   • Rute jalan     → OSRM (router.project-osrm.org) untuk garis rute di peta
 //   • Pencarian lokasi → Nominatim (nominatim.openstreetmap.org) untuk titik awal
 // Semua URL bisa diganti lewat .env (mis. server sendiri) tanpa mengubah kode.
 // Kebijakan OSM: wajib mengirim User-Agent yang jelas, maksimal ±1 permintaan/detik ke Nominatim,
-// dan menampilkan atribusi "© OpenStreetMap contributors" di peta.
+// dan menampilkan atribusi "© OpenStreetMap contributors" (+ "© CARTO" untuk tile CARTO) di peta.
 import { BANDUNG_RAYA, isInBandungRaya } from '../utils/geo';
 
-export const OSM_TILE_URL = process.env.EXPO_PUBLIC_OSM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_TILE_URL = process.env.EXPO_PUBLIC_OSM_TILE_URL || 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
 const OSRM_URL = (process.env.EXPO_PUBLIC_OSRM_URL || 'https://router.project-osrm.org').replace(/\/+$/, '');
 const NOMINATIM_URL = (process.env.EXPO_PUBLIC_NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, '');
 
 export const OSM_HEADERS = { 'User-Agent': 'Bolang/1.0 (II3140 ITB student project; id.ac.itb.s18224065.bolang)' };
-export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 const TIMEOUT_MS = 8000;
 
-export function tileUrl(z, x, y) {
-  return OSM_TILE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+const CARTO_API_KEY = process.env.EXPO_PUBLIC_CARTO_API_KEY || '';
+
+// URL satu tile; untuk CARTO otomatis ditambah ?key=... bila EXPO_PUBLIC_CARTO_API_KEY diisi
+export function tileUrl(z, x, y, key = CARTO_API_KEY) {
+  const url = OSM_TILE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  if (!key || !url.includes('cartocdn') || /[?&]key=/.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(key)}`;
 }
 
 async function getJson(url, signal) {

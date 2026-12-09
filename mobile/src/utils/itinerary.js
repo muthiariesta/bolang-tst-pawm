@@ -30,13 +30,26 @@ export function placeCount(itinerary) {
 }
 
 // Judul tidak disimpan backend; dibuat dari nama stop (atau `title` jika ada).
+// Judul dari daftar nama tempat: "A", "A & B", "A & 2 tempat lain"
+export function titleFromNames(names, fallback) {
+  const list = (names || []).filter(Boolean);
+  if (!list.length) return fallback;
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return `${list[0]} & ${list[1]}`;
+  return `${list[0]} & ${list.length - 1} tempat lain`;
+}
+
 export function itineraryTitle(itinerary) {
   if (itinerary?.title) return itinerary.title;
-  const names = allStops(itinerary).map(stopName).filter(Boolean);
-  if (!names.length) return 'Itinerary baru';
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} & ${names[1]}`;
-  return `${names[0]} & ${names.length - 1} tempat lain`;
+  return titleFromNames(allStops(itinerary).map(stopName), 'Itinerary baru');
+}
+
+// Template tidak punya kolom judul di database → judul disusun dari nama tempatnya,
+// sama seperti judul itinerary. `byId` (katalog) dipakai bila API tidak mengirim `places`.
+export function templateTitle(template, byId = {}) {
+  if (template?.title) return template.title;
+  const names = (template?.places?.length ? template.places.map((p) => p.name) : null) || (template?.place_ids || []).map((id) => byId[id]?.name);
+  return titleFromNames(names, 'Template perjalanan');
 }
 
 // 'draft' | 'selesai' | 'refresh'
@@ -61,6 +74,25 @@ export function legAfterStop(dayPlan, stopIndex) {
 
 export function rainWarning(dayPlan) {
   return (dayPlan?.warnings || []).find((w) => w.code === 'RAIN_RISK') || null;
+}
+
+// Pindahkan item ke posisi `to`, tetapi item terkunci TIDAK ikut bergeser:
+// hanya item tak-terkunci yang bertukar tempat di slot tak-terkunci. Item terkunci tidak bisa dipindah.
+// `to` yang jatuh di slot terkunci dibulatkan ke slot tak-terkunci terdekat.
+//   moveWithLocks(['a','B','c','d'], 0, 3, (x) => x === 'B') → ['c','B','d','a']
+export function moveWithLocks(list, from, to, isLocked = (x) => Boolean(x?.locked)) {
+  if (from === to || from < 0 || from >= list.length || isLocked(list[from])) return list;
+  const free = list.map((x, i) => (isLocked(x) ? -1 : i)).filter((i) => i >= 0);
+  const clamped = Math.max(0, Math.min(list.length - 1, to));
+  const target = free.reduce((best, i) => (Math.abs(i - clamped) < Math.abs(best - clamped) ? i : best), free[0]);
+  const items = free.map((i) => list[i]);
+  const moved = moveItem(items, free.indexOf(from), free.indexOf(target));
+  if (moved === items) return list;
+  const out = [...list];
+  free.forEach((slot, k) => {
+    out[slot] = moved[k];
+  });
+  return out;
 }
 
 // Pindahkan item dalam array tanpa mengubah array asli (immutable).

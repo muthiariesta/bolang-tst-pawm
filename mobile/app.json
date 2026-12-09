@@ -37,7 +37,13 @@
           "backgroundColor": "#CFE9DC"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Bolang memakai lokasimu untuk menghitung jarak ke tempat wisata dan kuliner. Lokasi tidak dikirim ke server."
+        }
+      ]
     ]
   }
 }

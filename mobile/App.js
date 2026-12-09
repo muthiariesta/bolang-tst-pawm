@@ -11,6 +11,8 @@ import {
 import AppNavigator from './src/navigation/AppNavigator';
 import { AuthProvider } from './src/context/AuthContext';
 import { PlanProvider } from './src/context/PlanContext';
+import { LocationProvider } from './src/context/LocationContext';
+import { ToastProvider } from './src/context/ToastContext';
 
 // Tahan splash sampai font & sesi login siap (disembunyikan di AppNavigator).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -28,9 +30,15 @@ export default function App() {
       {/* AuthProvider di luar: PlanProvider & semua layar bisa membaca sesi login */}
       <AuthProvider>
         <PlanProvider>
-          {/* Jika font gagal dimuat, aplikasi tetap jalan dengan font sistem */}
-          <AppNavigator fontsLoaded={fontsLoaded || Boolean(fontError)} />
-          <StatusBar style="dark" />
+          {/* Posisi pengguna real-time untuk menghitung jarak (izin diminta setelah splash) */}
+          <LocationProvider>
+            {/* Jika font gagal dimuat, aplikasi tetap jalan dengan font sistem */}
+            {/* Notifikasi singkat bergaya Bolang (mis. tempat ditambahkan/dihapus dari rencana) */}
+            <ToastProvider>
+              <AppNavigator fontsLoaded={fontsLoaded || Boolean(fontError)} />
+              <StatusBar style="dark" />
+            </ToastProvider>
+          </LocationProvider>
         </PlanProvider>
       </AuthProvider>
     </SafeAreaProvider>

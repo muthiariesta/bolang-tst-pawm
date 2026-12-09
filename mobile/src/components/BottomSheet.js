@@ -22,8 +22,9 @@ export default function BottomSheet({ children, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: COLORS.overlay },
+  // warna gelap dipasang di root supaya pasti menutupi seluruh layar
+  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: COLORS.overlay },
+  backdrop: { ...StyleSheet.absoluteFillObject },
   sheet: {
     backgroundColor: COLORS.background,
     borderTopLeftRadius: RADIUS.xl,

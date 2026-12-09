@@ -7,11 +7,11 @@ import { initials } from '../utils/format';
 // Avatar inisial (ungu lembut). Tanpa nama → ikon orang (mode tamu).
 export default function Avatar({ name, size = 44, onPress }) {
   const content = name ? (
-    <AppText variant={size >= 56 ? 'h3' : 'label'} color="accentDark">
+    <AppText variant={size >= 56 ? 'h3' : 'label'} color="primaryDark">
       {initials(name)}
     </AppText>
   ) : (
-    <Icon name="person-outline" size={size * 0.45} color="accentDark" />
+    <Icon name="person-outline" size={size * 0.45} color="primaryDark" />
   );
   const style = [styles.circle, { width: size, height: size, borderRadius: size / 2 }];
   if (!onPress) return <View style={style}>{content}</View>;
@@ -23,5 +23,5 @@ export default function Avatar({ name, size = 44, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  circle: { backgroundColor: COLORS.accentTint, alignItems: 'center', justifyContent: 'center' },
+  circle: { backgroundColor: COLORS.primaryTint, alignItems: 'center', justifyContent: 'center' },
 });

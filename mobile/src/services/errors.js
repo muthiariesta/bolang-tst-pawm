@@ -14,7 +14,7 @@ export const FRIENDLY_MESSAGES = {
   PLACE_NOT_FOUND: 'Tempat tidak ditemukan di Katalog Tempat.',
   VALIDATION_ERROR: 'Data belum lengkap atau tidak valid.',
   INVALID_ORDER: 'Urutan stop tidak valid.',
-  DATE_OUT_OF_RANGE: 'Tanggal harus antara hari ini dan 15 hari ke depan.',
+  DATE_OUT_OF_RANGE: 'Tanggal mulai tidak boleh di masa lalu.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
   UPSTREAM_UNAVAILABLE: 'Data cuaca sedang tidak tersedia.',
   NETWORK: 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.',

@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as SplashScreen from 'expo-splash-screen';
 import FabTabBar from '../components/FabTabBar';
+import LocationPermissionModal from '../components/LocationPermissionModal';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { COLORS } from '../theme/colors';
@@ -16,6 +17,7 @@ import RencanaSayaScreen from '../screens/RencanaSayaScreen';
 import TemplateScreen from '../screens/TemplateScreen';
 import ProfilScreen from '../screens/ProfilScreen';
 import DetailTempatScreen from '../screens/DetailTempatScreen';
+import DetailKulinerScreen from '../screens/DetailKulinerScreen';
 import BuatItineraryScreen from '../screens/BuatItineraryScreen';
 import MenyusunScreen from '../screens/MenyusunScreen';
 import DetailItineraryScreen from '../screens/DetailItineraryScreen';
@@ -77,6 +79,7 @@ export default function AppNavigator({ fontsLoaded }) {
         <Stack.Screen name={ROUTES.MAIN} component={MainTabs} options={{ animation: 'fade' }} />
         <Stack.Screen name={ROUTES.AUTH} component={AuthScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name={ROUTES.DETAIL_TEMPAT} component={DetailTempatScreen} />
+        <Stack.Screen name={ROUTES.DETAIL_KULINER} component={DetailKulinerScreen} />
         <Stack.Screen name={ROUTES.BUAT_ITINERARY} component={BuatItineraryScreen} />
         <Stack.Screen name={ROUTES.MENYUSUN} component={MenyusunScreen} options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name={ROUTES.DETAIL_ITINERARY} component={DetailItineraryScreen} />
@@ -88,6 +91,8 @@ export default function AppNavigator({ fontsLoaded }) {
         <Stack.Screen name={ROUTES.ADMIN_TAMBAH_TEMPAT} component={AdminTambahTempatScreen} />
         <Stack.Screen name={ROUTES.TENTANG} component={TentangScreen} />
       </Stack.Navigator>
+      {/* Muncul sekali setelah splash screen: minta izin lokasi untuk jarak real-time */}
+      <LocationPermissionModal />
     </NavigationContainer>
   );
 }

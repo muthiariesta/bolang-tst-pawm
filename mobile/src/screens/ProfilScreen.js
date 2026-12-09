@@ -73,8 +73,6 @@ export default function ProfilScreen({ navigation }) {
         </Card>
       )}
 
-      <MenuItem icon="calendar-outline" tone="green" title="Rencana saya" subtitle="Itinerary yang kamu susun" onPress={() => navigation.navigate(ROUTES.RENCANA)} />
-      <MenuItem icon="bookmark-outline" tone="purple" title="Template" subtitle="Rute unggulan & template publik" onPress={() => navigation.navigate(ROUTES.TEMPLATE)} />
       {isAdmin ? (
         <MenuItem icon="server-outline" tone="amber" title="Admin Katalog Tempat" subtitle="Tambah tempat ke Katalog Tempat" onPress={() => navigation.navigate(ROUTES.ADMIN_TAMBAH_TEMPAT)} />
       ) : null}
