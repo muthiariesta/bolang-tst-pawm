@@ -13,6 +13,7 @@ import { AuthProvider } from './src/context/AuthContext';
 import { PlanProvider } from './src/context/PlanContext';
 import { LocationProvider } from './src/context/LocationContext';
 import { ToastProvider } from './src/context/ToastContext';
+import { DialogProvider } from './src/context/DialogContext';
 
 // Tahan splash sampai font & sesi login siap (disembunyikan di AppNavigator).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -35,8 +36,11 @@ export default function App() {
             {/* Jika font gagal dimuat, aplikasi tetap jalan dengan font sistem */}
             {/* Notifikasi singkat bergaya Bolang (mis. tempat ditambahkan/dihapus dari rencana) */}
             <ToastProvider>
-              <AppNavigator fontsLoaded={fontsLoaded || Boolean(fontError)} />
-              <StatusBar style="dark" />
+              {/* Pop-up konfirmasi/info bergaya Bolang, pengganti Alert bawaan HP */}
+              <DialogProvider>
+                <AppNavigator fontsLoaded={fontsLoaded || Boolean(fontError)} />
+                <StatusBar style="dark" />
+              </DialogProvider>
             </ToastProvider>
           </LocationProvider>
         </PlanProvider>

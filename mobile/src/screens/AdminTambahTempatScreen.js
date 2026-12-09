@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Alert, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import CategoryChips from '../components/CategoryChips';
@@ -10,6 +10,7 @@ import StateView from '../components/StateView';
 import ToggleRow from '../components/ToggleRow';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { createPlace } from '../services/ApiService';
 import { CATEGORIES } from '../data/categories';
 import { DAY_KEYS, DAY_LABELS } from '../data/constants';
@@ -36,6 +37,7 @@ const initialValues = () => ({
 // Figma 16 · Admin — Tambah Tempat (aturan bisnis 9, POST /places dengan JWT admin)
 export default function AdminTambahTempatScreen({ navigation }) {
   const { isAdmin, withAuth } = useAuth();
+  const dialog = useDialog();
   const [idEdited, setIdEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const { values, errors, handleChange, setValue, handleSubmit, reset } = useForm(initialValues(), validatePlace);
@@ -76,12 +78,12 @@ export default function AdminTambahTempatScreen({ navigation }) {
     setSaving(true);
     try {
       await withAuth(createPlace, place);
-      Alert.alert('Tersimpan', `${place.name} sudah masuk Katalog Tempat.`, [
-        { text: 'Tambah lagi', onPress: () => { reset(initialValues()); setIdEdited(false); } },
+      dialog.alert('Tersimpan', `${place.name} sudah masuk Katalog Tempat.`, [
+        { text: 'Tambah lagi', style: 'secondary', onPress: () => { reset(initialValues()); setIdEdited(false); } },
         { text: 'Selesai', onPress: () => navigation.goBack() },
-      ]);
+      ], { tone: 'primary', label: 'Berhasil', icon: 'checkmark-circle-outline' });
     } catch (e) {
-      Alert.alert('Gagal menyimpan', e.message);
+      dialog.alert('Gagal menyimpan', e.message, undefined, { tone: 'danger', label: 'Gagal', icon: 'alert-circle-outline' });
     } finally {
       setSaving(false);
     }

@@ -57,10 +57,8 @@ export default function TemplateScreen({ navigation }) {
       visible={!!open}
       onClose={() => setOpen(null)}
       tone="primary"
-      label={open?.partner_label || 'Template perjalanan'}
-      labelIcon="reader-outline"
       title={open ? templateTitle(open, byId) : ''}
-      highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat, urutan siap pakai` } : null}
+      highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat` } : null}
       primary={open ? { title: 'Pakai template', icon: 'copy-outline', onPress: () => startFromTemplate(open), testID: 'btn-use-template' } : null}
       testID="template-modal"
     >

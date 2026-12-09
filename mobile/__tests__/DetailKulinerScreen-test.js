@@ -53,3 +53,10 @@ test('tombol rute bulat membuka petunjuk arah di Maps', () => {
   fireEvent.press(screen.getByLabelText('Petunjuk rute ke tempat makan ini'));
   expect(open).toHaveBeenCalledWith(expect.stringContaining('maps/dir'));
 });
+
+test('tingkat harga dari price_level 1-4 ditampilkan sebagai kata, bukan "RpRp"', () => {
+  const { priceLabel } = require('../src/screens/DetailKulinerScreen');
+  expect([1, 2, 3, 4].map(priceLabel)).toEqual(['Murah', 'Sedang', 'Agak mahal', 'Mahal']);
+  expect(priceLabel(null)).toBe('–');
+  expect(priceLabel(9)).toBe('Mahal');
+});

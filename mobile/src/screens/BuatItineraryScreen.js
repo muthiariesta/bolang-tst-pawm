@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Alert, Modal, StyleSheet } from 'react-native';
+import { View, Modal, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
@@ -20,6 +20,7 @@ import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
+import { useDialog } from '../context/DialogContext';
 import { getPlaces } from '../services/ApiService';
 import { getFoodImage } from '../data/placeImages';
 import { RULES, START_POINTS, TRAVEL_MODES } from '../data/constants';
@@ -37,6 +38,7 @@ export default function BuatItineraryScreen({ navigation, route }) {
   const prefill = route.params?.prefill;
   const plan = usePlan();
   const toast = useToast();
+  const dialog = useDialog();
   const { isLoggedIn, user } = useAuth();
   const today = toISODate();
   const [sheet, setSheet] = useState(null); // 'start' | 'date' | 'duration' | null
@@ -82,10 +84,10 @@ export default function BuatItineraryScreen({ navigation, route }) {
 
   const submit = (v) => {
     if (!isLoggedIn) {
-      Alert.alert('Masuk dulu', 'Itinerary disimpan di akunmu agar bisa diubah dan dibagikan.', [
+      dialog.alert('Masuk dulu', 'Itinerary disimpan di akunmu agar bisa diubah dan dibagikan.', [
         { text: 'Nanti', style: 'cancel' },
         { text: 'Masuk', onPress: () => navigation.navigate(ROUTES.AUTH) },
-      ]);
+      ], { tone: 'primary', label: 'Akun', icon: 'person-circle-outline' });
       return;
     }
     const sp = v.startPoint;

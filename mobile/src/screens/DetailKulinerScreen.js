@@ -30,21 +30,23 @@ import { RADIUS, SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 
 // Detail Kuliner: halaman penuh untuk kuliner dari Bandung Xplore, bentuknya sama dengan Detail Tempat.
-//   Ringkasan : status buka, jarak dari posisimu, kisaran harga, info dari mitra, tempat wisata terdekat
-//   Sekitar   : peta lokasi kuliner (dan posisimu bila izin lokasi aktif)
+//   Ringkasan : status buka, jarak dari posisimu, tingkat harga, info dari mitra, tempat wisata terdekat
+//   Peta   : peta lokasi kuliner (dan posisimu bila izin lokasi aktif)
 // Field opsional (address, area, description, signature_menu, peak_hint) tampil bila dikirim backend.
 // Seperti Detail Tempat: tombol rute bulat di tepi lembar, dan tombol bawah "Tambah ke rencana"
 // (tempat makan ikut ke itinerary) yang berubah jadi "Lihat rencana" setelah dipilih.
 const TABS = [
   { key: 'ringkasan', label: 'Ringkasan' },
-  { key: 'sekitar', label: 'Sekitar' },
+  { key: 'peta', label: 'Peta' },
 ];
 const NEARBY_KM = 5;
 
+// Bandung Xplore hanya mengirim price_level 1-4 (tanpa nominal Rupiah), jadi ditampilkan sebagai kata.
+const PRICE_LABELS = ['Murah', 'Sedang', 'Agak mahal', 'Mahal'];
 export function priceLabel(level) {
   const n = Number(level);
   if (!n) return '–';
-  return 'Rp'.repeat(Math.min(Math.max(n, 1), 4));
+  return PRICE_LABELS[Math.min(Math.max(Math.round(n), 1), 4) - 1];
 }
 
 export default function DetailKulinerScreen({ navigation, route }) {
@@ -95,13 +97,8 @@ export default function DetailKulinerScreen({ navigation, route }) {
           accessibilityHint="Ketuk untuk memakai lokasimu"
           testID="stat-distance"
         />
-        <StatTile icon="wallet-outline" tone="amber" value={priceLabel(food.price_level)} label="Kisaran harga" />
+        <StatTile icon="wallet-outline" tone="amber" value={priceLabel(food.price_level)} label="Tingkat harga" />
       </View>
-
-      <AppText variant="h3">Tentang kuliner ini</AppText>
-      <AppText variant="body" color="textSecondary">
-        {food.description || `${food.name} adalah kuliner ${String(food.cuisine || 'khas').toLowerCase()} di Bandung Raya yang direkomendasikan Bandung Xplore.`}
-      </AppText>
 
       {food.signature_menu?.length ? (
         <>
@@ -141,7 +138,7 @@ export default function DetailKulinerScreen({ navigation, route }) {
     </>
   );
 
-  const sekitar = (
+  const peta = (
     <Card padding={0} style={styles.mapCard}>
       <InteractiveMap
         title={food.name}
@@ -196,7 +193,7 @@ export default function DetailKulinerScreen({ navigation, route }) {
           </Pressable>
           <View style={styles.inner}>
             <UnderlineTabs items={TABS} value={tab} onChange={setTab} />
-            {tab === 'ringkasan' ? ringkasan : sekitar}
+            {tab === 'ringkasan' ? ringkasan : peta}
           </View>
         </View>
       </ScrollView>

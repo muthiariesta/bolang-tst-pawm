@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Alert, Share, StyleSheet } from 'react-native';
+import { View, Share, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -24,6 +24,7 @@ import WeatherHero from '../components/WeatherHero';
 import useApi from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useDialog } from '../context/DialogContext';
 import { getItinerary, updateItinerary, shareItinerary, deleteItinerary } from '../services/ApiService';
 import { dayNameShort, formatDateLong, formatDateRange, formatDateShort } from '../utils/format';
 import {
@@ -70,6 +71,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
   const [confirmDone, setConfirmDone] = useState(false); // pop-up "Tandai selesai"
   const [confirmDel, setConfirmDel] = useState(false); // pop-up hapus itinerary
   const toast = useToast();
+  const dialog = useDialog();
   const [dragging, setDragging] = useState(false); // scroll layar dimatikan selama menyeret stop
 
   if (!it) {
@@ -93,10 +95,10 @@ export default function DetailItineraryScreen({ navigation, route }) {
     setBusy(key);
     try {
       const result = await fn();
-      if (successMsg) Alert.alert('Berhasil', successMsg);
+      if (successMsg) dialog.alert('Berhasil', successMsg, undefined, { tone: 'primary', label: 'Berhasil', icon: 'checkmark-circle-outline' });
       return result;
     } catch (e) {
-      Alert.alert('Gagal', e.message);
+      dialog.alert('Gagal', e.message, undefined, { tone: 'danger', label: 'Gagal', icon: 'alert-circle-outline' });
       return null;
     } finally {
       setBusy(null);
@@ -124,8 +126,9 @@ export default function DetailItineraryScreen({ navigation, route }) {
   // Pop-up konfirmasi bergaya Bolang (AppModal), bukan Alert bawaan
   const markDone = () => setConfirmDone(true);
   const confirmMarkDone = async () => {
-    const result = await run('finish', () => withAuth(updateItinerary, id, { status: 'selesai' }));
+    // tutup konfirmasi dulu: bila gagal, pop-up "Gagal" tidak bertumpuk di atasnya (iOS tidak bisa dua modal)
     setConfirmDone(false);
+    const result = await run('finish', () => withAuth(updateItinerary, id, { status: 'selesai' }));
     if (result) {
       setData(result);
       toast.show({ tone: 'success', message: 'Itinerary ditandai selesai', detail: 'Sekarang bisa dibagikan sebagai template' });
@@ -135,10 +138,10 @@ export default function DetailItineraryScreen({ navigation, route }) {
   const shareAsTemplate = async () => {
     const tpl = await run('share', () => withAuth(shareItinerary, id));
     if (tpl) {
-      Alert.alert('Dibagikan', 'Itinerary kini tampil di tab Template tanpa data pribadimu.', [
-        { text: 'OK' },
+      dialog.alert('Dibagikan', 'Itinerary kini tampil di tab Template tanpa data pribadimu.', [
+        { text: 'Oke', style: 'cancel' },
         { text: 'Lihat Template', onPress: () => navigation.navigate(ROUTES.MAIN, { screen: ROUTES.TEMPLATE }) },
-      ]);
+      ], { tone: 'primary', label: 'Template', icon: 'share-social-outline' });
     }
   };
 
@@ -376,8 +379,6 @@ export default function DetailItineraryScreen({ navigation, route }) {
         visible={confirmDone}
         onClose={() => setConfirmDone(false)}
         tone="primary"
-        label="Tandai selesai"
-        labelIcon="checkmark-done-outline"
         title="Perjalanan ini sudah selesai?"
         meta={[{ icon: 'map-outline', text: title, strong: true }, { icon: 'calendar-outline', text: formatDateRange(it.start_date, it.days), strong: true }]}
         primary={{ title: 'Ya, tandai selesai', icon: 'checkmark', onPress: confirmMarkDone, loading: busy === 'finish', testID: 'btn-confirm-done' }}
@@ -385,7 +386,7 @@ export default function DetailItineraryScreen({ navigation, route }) {
         testID="done-modal"
       >
         <AppText variant="body" color="textSecondary" align="center">
-          Itinerary berstatus selesai bisa dibagikan sebagai template di tab Template, tanpa data pribadimu. Urutannya tetap bisa diubah setelahnya.
+          Itinerary berstatus selesai bisa dibagikan sebagai template. Urutannya tetap bisa diubah setelahnya.
         </AppText>
       </AppModal>
       <DeleteItineraryModal

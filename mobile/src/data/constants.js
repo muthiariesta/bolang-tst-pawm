@@ -43,8 +43,8 @@ export const APP_INFO = {
   service: 'Bolang API',
   version: '1.0.0',
   team: [
-    { name: 'Muthia Ariesta Anggraeni', nim: '18224045', role: 'Backend & Bisnis (TST)' },
-    { name: 'Benedicta Sherin Chyntia Putri', nim: '18224065', role: 'Mobile Developer (PWAM)' },
+    { name: 'Muthia Ariesta Anggraeni', nim: '18224045' },
+    { name: 'Benedicta Sherin Chyntia Putri', nim: '18224065' },
   ],
   apiDocs: 'https://bertigasamatitut.stei.fun/api/docs',
 };

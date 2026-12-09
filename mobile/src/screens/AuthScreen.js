@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Alert, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
@@ -10,6 +10,7 @@ import Screen from '../components/Screen';
 import Segmented from '../components/Segmented';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { validateAkun } from '../utils/validators';
 import { ROUTES } from '../navigation/routes';
 
@@ -22,6 +23,7 @@ const MODES = [
 // Figma 10 · Masuk / Daftar
 export default function AuthScreen({ navigation, route }) {
   const { login, register } = useAuth();
+  const dialog = useDialog();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState(route.params?.mode || 'login');
   const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export default function AuthScreen({ navigation, route }) {
       else await login(email, password);
       leave();
     } catch (e) {
-      Alert.alert(daftar ? 'Gagal mendaftar' : 'Gagal masuk', e.message);
+      dialog.alert(daftar ? 'Gagal mendaftar' : 'Gagal masuk', e.message, undefined, { tone: 'danger', label: 'Gagal', icon: 'alert-circle-outline' });
     } finally {
       setLoading(false);
     }

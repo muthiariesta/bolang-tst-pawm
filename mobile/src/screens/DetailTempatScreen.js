@@ -31,11 +31,11 @@ import useResponsive from '../hooks/useResponsive';
 import { useLocation } from '../context/LocationContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
-import { getPlace, getTemplates, getEvents, getStories, getForecast, getNearbyFood } from '../services/ApiService';
+import { getPlace, getPlaces, getTemplates, getEvents, getStories, getForecast, getNearbyFood } from '../services/ApiService';
 import { DAY_KEYS, DAY_LABELS, RULES } from '../data/constants';
 import { formatHours, normalizeOpeningHours, dayKeyOf } from '../utils/openingHours';
 import { toISODate, addDays, formatDistance } from '../utils/format';
-import { rankStoriesForPlace } from '../utils/stories';
+import { rankStoriesForPlace, findStoryPlace } from '../utils/stories';
 import { ROUTES } from '../navigation/routes';
 import { COLORS } from '../theme/colors';
 import { RADIUS, SHADOW } from '../theme/spacing';
@@ -96,6 +96,8 @@ export default function DetailTempatScreen({ navigation, route }) {
 
   const { data: place, loading, error, reload } = useApi(() => getPlace(placeId), [placeId], { initialData: initial || null });
   const { data: templates } = useApi(() => getTemplates({ place_id: placeId }), [placeId]);
+  // Katalog untuk mencari tempat terkait kisah (tombol "Lihat tempat" di pop-up kisah)
+  const { data: catalog } = useApi(() => getPlaces(), []);
   const regionPrefix = String(place?.region_code || '').slice(0, 5);
   const todayIso = toISODate();
   const hasCoord = place?.lat != null && place?.lon != null;
@@ -125,6 +127,7 @@ export default function DetailTempatScreen({ navigation, route }) {
   const distanceM = hasCoord ? location.distanceTo(place) : null;
   // Kisah budaya yang paling dekat dengan tempat ini didahulukan
   const storyList = rankStoriesForPlace(stories.data || [], place);
+  const storyPlace = modal?.type === 'story' ? findStoryPlace(modal.item, catalog?.items || []) : null;
 
   // Acara di tempat ini didahulukan, lalu acara lain di wilayah yang sama
   const eventList = [...(events.data || [])].sort((a, b) => Number(b.place_id === place.id) - Number(a.place_id === place.id) || a.date.localeCompare(b.date));
@@ -351,7 +354,17 @@ export default function DetailTempatScreen({ navigation, route }) {
             : undefined
         }
       />
-      <StoryDetailModal story={modal?.type === 'story' ? modal.item : null} placeName={place.name} onClose={() => setModal(null)} />
+      <StoryDetailModal
+        story={modal?.type === 'story' ? modal.item : null}
+        placeName={place.name}
+        onClose={() => setModal(null)}
+        // "Lihat tempat" hanya bila kisahnya terkait tempat lain (sama dengan pop-up acara)
+        relatedPlace={storyPlace && storyPlace.id !== place.id ? storyPlace : null}
+        onOpenPlace={(p) => {
+          setModal(null);
+          navigation.push(ROUTES.DETAIL_TEMPAT, { placeId: p.id, place: p });
+        }}
+      />
 
       <View style={[styles.cta, { paddingBottom: insets.bottom + 14, paddingHorizontal: gutter }]}>
         <View style={styles.ctaInner}>

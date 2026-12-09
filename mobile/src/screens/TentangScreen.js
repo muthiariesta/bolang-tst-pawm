@@ -29,7 +29,7 @@ export default function TentangScreen({ navigation }) {
 
       <AppText variant="h3">Tim</AppText>
       {APP_INFO.team.map((m) => (
-        <MenuItem key={m.nim} icon="person-outline" tone="purple" title={m.name} subtitle={`${m.nim} · ${m.role}`} right={null} />
+        <MenuItem key={m.nim} icon="person-outline" tone="purple" title={m.name} subtitle={`${m.nim}`} right={null} />
       ))}
 
       <AppText variant="h3">Status layanan</AppText>
@@ -46,7 +46,7 @@ export default function TentangScreen({ navigation }) {
 
       <Button title="Dokumentasi API (Swagger)" variant="secondary" icon="document-text-outline" onPress={() => Linking.openURL(APP_INFO.apiDocs)} />
       <AppText variant="caption" color="muted" align="center">
-        II3160 Teknologi Sistem Terintegrasi × II3140 Pengembangan Aplikasi Web dan Mobile · ITB 2026
+        II3160 Teknologi Sistem Terintegrasi × II3140 Pengembangan Aplikasi Web dan Mobile
       </AppText>
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { View, Alert, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
 import Avatar from '../components/Avatar';
 import Badge from '../components/Badge';
@@ -9,6 +9,7 @@ import MenuItem from '../components/MenuItem';
 import Screen from '../components/Screen';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
+import { useDialog } from '../context/DialogContext';
 import { USE_DUMMY } from '../services/ApiService';
 import { APP_INFO } from '../data/constants';
 import { ROUTES } from '../navigation/routes';
@@ -17,6 +18,7 @@ import { ROUTES } from '../navigation/routes';
 export default function ProfilScreen({ navigation }) {
   const { user, isLoggedIn, isAdmin, logout } = useAuth();
   const plan = usePlan();
+  const dialog = useDialog();
 
   // Setelah keluar, kosongkan pilihan tempat lalu kembali ke Onboarding.
   // reset() dipanggil di stack induk (Profil ada di dalam tab) agar tombol back tidak kembali ke tab.
@@ -28,13 +30,13 @@ export default function ProfilScreen({ navigation }) {
   };
 
   const confirmLogout = () =>
-    Alert.alert('Keluar dari akun?', 'Itinerary tetap tersimpan di server.', [
+    dialog.alert('Keluar dari akun?', '', [
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: handleLogout },
-    ]);
+    ], { tone: 'danger' });
 
   const accountInfo = () =>
-    Alert.alert('Akun & keamanan', 'Sesi login berlaku 1 jam dan disimpan aman di perangkat (expo-secure-store). Kata sandi disimpan sebagai hash bcrypt di server.');
+    dialog.alert('Akun & keamanan', 'Sesi login berlaku 1 jam dan disimpan aman di perangkat (expo-secure-store). Kata sandi disimpan sebagai hash bcrypt di server.', undefined, { tone: 'lokasi', label: '', icon: '' });
 
   return (
     <Screen header={<HeaderBar large title="Profil" />} gap={12}>
