@@ -259,6 +259,18 @@ export async function getItinerary(token, id) {
   return it;
 }
 
+// Tiruan POST /itineraries/{id}/meals: cukup dicatat di field meals (jadwal tidak dihitung ulang).
+export async function addMeal(token, id, meal) {
+  await wait(300);
+  userFromToken(token);
+  const idx = store.itineraries.findIndex((i) => i.id === id);
+  if (idx < 0) fail(404, 'NOT_FOUND');
+  const it = store.itineraries[idx];
+  const meals = [...(it.meals || []), { id: `m_${Date.now().toString(16)}`, xplore_id: meal.xplore_id, date: meal.date || it.start_date, after_place_id: meal.after_place_id || null, visit_min: meal.visit_min || 60, source: 'bandung-xplore' }];
+  store.itineraries[idx] = { ...it, meals };
+  return store.itineraries[idx];
+}
+
 export async function updateItinerary(token, id, patch) {
   await wait(700);
   userFromToken(token);

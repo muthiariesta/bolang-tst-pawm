@@ -6,7 +6,7 @@ import JelajahiScreen from '../src/screens/JelajahiScreen';
 import { ROUTES } from '../src/navigation/routes';
 import { INVITE } from '../src/utils/greeting';
 
-const mockPlan = { selected: [], isSelected: (id) => mockPlan.selected.includes(id), toggle: jest.fn(), count: 0 };
+const mockPlan = { selected: [], isSelected: (id) => mockPlan.selected.includes(id), toggle: jest.fn(), isFoodSelected: () => false, toggleFood: jest.fn(), count: 0 };
 // Posisi pengguna tepat di Curug Malela → jaraknya 0 m
 const mockLocation = {
   isLive: true,
@@ -139,4 +139,11 @@ test('lonceng membuka carousel pengumuman, lalu detail acara dengan tombol kemba
   await waitFor(() => expect(screen.getByTestId('event-modal')).toBeTruthy());
   fireEvent.press(screen.getByTestId('btn-event-back'));
   await waitFor(() => expect(screen.getByTestId('ann-carousel')).toBeTruthy());
+});
+
+test('tombol + di kartu kuliner memanggil plan.toggleFood', async () => {
+  renderScreen();
+  await waitFor(() => expect(has('Pasar Cihapit')).toBe(true));
+  fireEvent.press(screen.getAllByLabelText('Tambah Pasar Cihapit ke rencana')[0]);
+  expect(mockPlan.toggleFood).toHaveBeenCalledWith(expect.objectContaining({ id: 21 }));
 });

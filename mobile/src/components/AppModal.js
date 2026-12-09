@@ -113,7 +113,8 @@ export default function AppModal({
                 </AppText>
               ) : null}
               {highlight ? (
-                <View style={styles.highlight}>
+                // Pembungkus putih hanya bila ada teks pendamping; chip saja (mis. "Real-time") tampil tanpa latar putih
+                <View style={highlight.text ? styles.highlight : styles.highlightBare}>
                   {highlight.strong ? (
                     <View style={[styles.highlightChip, { backgroundColor: t.fg }]}>
                       <AppText variant="title" color="white">
@@ -179,6 +180,7 @@ const styles = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.card, borderRadius: RADIUS.pill, paddingLeft: 12, paddingRight: 14, paddingVertical: 6 },
   title: { maxWidth: 320 },
   highlight: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: RADIUS.pill, padding: 6, paddingRight: 14, maxWidth: '100%' },
+  highlightBare: { flexDirection: 'row', alignItems: 'center' },
   highlightChip: { borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 4 },
   highlightText: { flexShrink: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', rowGap: 6 },

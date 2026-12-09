@@ -2,7 +2,8 @@ import { createContext, useContext, useMemo, useState } from 'react';
 
 const PlanContext = createContext(null);
 
-// State global "rencana yang sedang disusun": tempat yang dipilih dari Katalog Tempat.
+// State global "rencana yang sedang disusun": tempat yang dipilih dari Katalog Tempat
+// dan tempat makan dari Bandung Xplore (foods).
 // Dibaca di Jelajahi (tombol +), Detail Tempat (Tambah ke rencana), Buat Itinerary, dan badge tab.
 export function PlanProvider({ children }) {
   const [selectedIds, setSelectedIds] = useState([]);
@@ -32,12 +33,27 @@ export function PlanProvider({ children }) {
     setSelectedIds([...new Set(ids)]);
   };
 
-  const clear = () => setSelectedIds([]);
+  // Tempat makan dari Bandung Xplore (kartu kuliner, tombol +). Disimpan terpisah dari tempat katalog
+  // karena backend menambahkannya lewat POST /itineraries/{id}/meals setelah itinerary dibuat.
+  const [foods, setFoods] = useState([]);
+  const isFoodSelected = (id) => foods.some((f) => f.id === id);
+  const toggleFood = (food) =>
+    setFoods((prev) => (prev.some((f) => f.id === food.id) ? prev.filter((f) => f.id !== food.id) : [...prev, food]));
+  const removeFood = (id) => setFoods((prev) => prev.filter((f) => f.id !== id));
+
+  const clear = () => {
+    setSelectedIds([]);
+    setFoods([]);
+  };
 
   const value = useMemo(
-    () => ({ selectedIds, placesById, isSelected, toggle, add, remove, replace, clear, remember, count: selectedIds.length }),
+    () => ({
+      selectedIds, placesById, isSelected, toggle, add, remove, replace, clear, remember,
+      foods, isFoodSelected, toggleFood, removeFood,
+      count: selectedIds.length + foods.length,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedIds, placesById],
+    [selectedIds, placesById, foods],
   );
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;

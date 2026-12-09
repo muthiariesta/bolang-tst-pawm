@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, ScrollView, Linking, Image, StyleSheet } from 'react-native';
+import { View, ScrollView, Linking, Image, Pressable, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from '../components/AppText';
@@ -17,6 +17,8 @@ import UnderlineTabs from '../components/UnderlineTabs';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { useLocation } from '../context/LocationContext';
+import { usePlan } from '../context/PlanContext';
+import { useToast, planToast } from '../context/ToastContext';
 import { getPlaces } from '../services/ApiService';
 import { getFoodImage, getFoodFallbackImage } from '../data/placeImages';
 import { foodStatusLabel } from '../utils/explore';
@@ -31,6 +33,8 @@ import { MAX_WIDTH } from '../theme/layout';
 //   Ringkasan : status buka, jarak dari posisimu, kisaran harga, info dari mitra, tempat wisata terdekat
 //   Sekitar   : peta lokasi kuliner (dan posisimu bila izin lokasi aktif)
 // Field opsional (address, area, description, signature_menu, peak_hint) tampil bila dikirim backend.
+// Seperti Detail Tempat: tombol rute bulat di tepi lembar, dan tombol bawah "Tambah ke rencana"
+// (tempat makan ikut ke itinerary) yang berubah jadi "Lihat rencana" setelah dipilih.
 const TABS = [
   { key: 'ringkasan', label: 'Ringkasan' },
   { key: 'sekitar', label: 'Sekitar' },
@@ -48,6 +52,13 @@ export default function DetailKulinerScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { width, gutter, isWide } = useResponsive();
   const location = useLocation();
+  const plan = usePlan();
+  const toast = useToast();
+  const selected = plan.isFoodSelected(food.id);
+  const addToPlan = () => {
+    plan.toggleFood(food);
+    toast.show(planToast(food, true, plan.count + 1));
+  };
   const [tab, setTab] = useState('ringkasan');
   const [imgFailed, setImgFailed] = useState(false);
   const { data: catalog } = useApi(() => getPlaces(), []);
@@ -78,7 +89,12 @@ export default function DetailKulinerScreen({ navigation, route }) {
         <StatTile icon="time-outline" tone={food.open_now === false ? 'red' : 'green'} value={status || 'Jam buka belum tersedia'} label="Status hari ini" />
       </View>
       <View style={styles.stats}>
-        <StatTile icon="map-marker-distance" iconSet="mci" tone="blue" value={distanceM != null ? formatDistance(distanceM) : '–'} label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'} />
+        <StatTile icon="map-marker-distance" iconSet="mci" tone="blue" value={distanceM != null ? formatDistance(distanceM) : '–'} label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'}
+          // belum memakai lokasi: ketuk untuk minta izin lokasi
+          onPress={location.isLive ? undefined : () => location.ask('jarak')}
+          accessibilityHint="Ketuk untuk memakai lokasimu"
+          testID="stat-distance"
+        />
         <StatTile icon="wallet-outline" tone="amber" value={priceLabel(food.price_level)} label="Kisaran harga" />
       </View>
 
@@ -122,9 +138,6 @@ export default function DetailKulinerScreen({ navigation, route }) {
         </>
       ) : null}
 
-      <AppText variant="caption" color="muted">
-        Data kuliner dari Bandung Xplore.
-      </AppText>
     </>
   );
 
@@ -159,7 +172,7 @@ export default function DetailKulinerScreen({ navigation, route }) {
             accessibilityIgnoresInvertColors
           />
           <GradientScrim from={0.25} to={0.7} start={0.1} />
-          <View style={[styles.heroText, { left: gutter, right: gutter }]}>
+          <View style={[styles.heroText, { left: gutter, right: gutter + 70 }]}>
             <View style={styles.badges}>
               <Badge label="Kuliner" tone={CONTEXT_TONE.kuliner} icon="restaurant-outline" />
               {food.cuisine ? <Badge label={food.cuisine} tone="neutral" /> : null}
@@ -178,6 +191,9 @@ export default function DetailKulinerScreen({ navigation, route }) {
         </View>
 
         <View style={[styles.sheet, { paddingHorizontal: gutter }]}>
+          <Pressable onPress={openRoute} style={[styles.routeFab, { right: gutter }]} accessibilityRole="button" accessibilityLabel="Petunjuk rute ke tempat makan ini" testID="btn-food-route">
+            <Icon name="navigate" size={24} color="accent" />
+          </Pressable>
           <View style={styles.inner}>
             <UnderlineTabs items={TABS} value={tab} onChange={setTab} />
             {tab === 'ringkasan' ? ringkasan : sekitar}
@@ -199,7 +215,11 @@ export default function DetailKulinerScreen({ navigation, route }) {
               {status || (distanceM != null ? formatDistance(distanceM) : '–')}
             </AppText>
           </View>
-          <Button title="Petunjuk arah" icon="navigate-outline" onPress={openRoute} style={styles.ctaBtn} testID="btn-food-route" />
+          {selected ? (
+            <Button title={`Lihat rencana (${plan.count})`} onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} style={styles.ctaBtn} />
+          ) : (
+            <Button title="Tambah ke rencana" onPress={addToPlan} style={styles.ctaBtn} testID="btn-food-add" />
+          )}
         </View>
       </View>
     </View>
@@ -214,6 +234,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   loc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flex: { flex: 1 },
+  routeFab: { position: 'absolute', top: -30, width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', zIndex: 2, ...SHADOW.float },
   sheet: { marginTop: -32, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, backgroundColor: COLORS.background, paddingTop: 22, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MAX_WIDTH.form, gap: 14 },
   statWide: { flexDirection: 'row' },

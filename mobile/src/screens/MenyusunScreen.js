@@ -9,7 +9,8 @@ import InfoNote from '../components/InfoNote';
 import StepList from '../components/StepList';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
-import { createItinerary } from '../services/ApiService';
+import { createItinerary, addMeal } from '../services/ApiService';
+import { addDays } from '../utils/format';
 import { ROUTES } from '../navigation/routes';
 import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
@@ -18,9 +19,9 @@ import useResponsive from '../hooks/useResponsive';
 const STEPS = ['Mengurutkan kunjungan', 'Memeriksa jam buka', 'Menghitung jarak dan waktu tempuh', 'Mengecek prakiraan cuaca'];
 
 // Figma 14 · Menyusun itinerary (loading). POST /itineraries dijalankan di sini.
-// params: { payload, placeCount, keepSelection?, replacesId? }
+// params: { payload, placeCount, keepSelection?, replacesId?, foods? } (foods = tempat makan Xplore dari rencana)
 export default function MenyusunScreen({ navigation, route }) {
-  const { payload, placeCount, keepSelection, replacesId } = route.params;
+  const { payload, placeCount, keepSelection, replacesId, foods = [] } = route.params;
   const { withAuth } = useAuth();
   const plan = usePlan();
   const insets = useSafeAreaInsets();
@@ -30,6 +31,21 @@ export default function MenyusunScreen({ navigation, route }) {
   const [attempt, setAttempt] = useState(0);
   const mounted = useRef(true);
 
+  // Tempat makan dari rencana dikirim satu per satu setelah itinerary dibuat (POST /itineraries/{id}/meals),
+  // dibagi bergiliran ke tiap hari. Bila satu gagal (mis. Xplore mati), itinerary tetap dipakai tanpa stop itu.
+  const addFoods = async (itinerary) => {
+    let current = itinerary;
+    for (let i = 0; i < foods.length; i += 1) {
+      const meal = { xplore_id: Number(foods[i].id), date: addDays(payload.start_date, i % (payload.days || 1)) };
+      try {
+        current = (await withAuth(addMeal, current.id, meal)) || current;
+      } catch {
+        // lewati tempat makan ini
+      }
+    }
+    return current;
+  };
+
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
@@ -37,6 +53,7 @@ export default function MenyusunScreen({ navigation, route }) {
     let doneTimer;
 
     withAuth(createItinerary, payload, { signal: controller.signal })
+      .then((created) => addFoods(created))
       .then((itinerary) => {
         clearInterval(timer);
         if (!mounted.current) return;

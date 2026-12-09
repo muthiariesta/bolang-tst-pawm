@@ -83,6 +83,12 @@ export default function DetailTempatScreen({ navigation, route }) {
     plan.add(p);
     toast.show(planToast(p, true, plan.count + 1));
   };
+  // tombol + di kartu kuliner sekitar: tempat makan ikut ke itinerary
+  const toggleFood = (f) => {
+    const adding = !plan.isFoodSelected(f.id);
+    plan.toggleFood(f);
+    toast.show(planToast(f, adding, plan.count + (adding ? 1 : -1)));
+  };
   const location = useLocation();
   const [tab, setTab] = useState('ringkasan');
   const [modal, setModal] = useState(null); // { type: 'event' | 'story', item }
@@ -135,7 +141,12 @@ export default function DetailTempatScreen({ navigation, route }) {
       </View>
       <View style={styles.stats}>
         <StatTile icon="hourglass-outline" tone="purple" value={`${place.default_visit_min} mnt`} label="Lama bawaan" />
-        <StatTile icon="map-marker-distance" iconSet="mci" tone="blue" value={distanceM != null ? formatDistance(distanceM) : '–'} label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'} />
+        <StatTile icon="map-marker-distance" iconSet="mci" tone="blue" value={distanceM != null ? formatDistance(distanceM) : '–'} label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'}
+          // belum memakai lokasi: ketuk untuk minta izin lokasi
+          onPress={location.isLive ? undefined : () => location.ask('jarak')}
+          accessibilityHint="Ketuk untuk memakai lokasimu"
+          testID="stat-distance"
+        />
       </View>
 
       {/* Banner acara budaya hari ini (sama dengan Jelajahi); tidak tampil bila hari ini tidak ada acara */}
@@ -265,7 +276,7 @@ export default function DetailTempatScreen({ navigation, route }) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter }} contentContainerStyle={[styles.foodRail, { paddingHorizontal: gutter }]} snapToInterval={FOOD_CARD + 12} decelerationRate="fast" testID="food-rail">
           {food.data.map((f) => (
             <View key={f.id ?? f.name} style={{ width: FOOD_CARD }}>
-              <FoodPhotoCard food={f} height={190} onPress={() => navigation.navigate(ROUTES.DETAIL_KULINER, { food: f })} />
+              <FoodPhotoCard food={f} height={190} onPress={() => navigation.navigate(ROUTES.DETAIL_KULINER, { food: f })} selected={plan.isFoodSelected(f.id)} onToggleSelect={toggleFood} />
             </View>
           ))}
         </ScrollView>

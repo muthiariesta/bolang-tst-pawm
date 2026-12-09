@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Modal, Alert, StyleSheet } from 'react-native';
+import { View, Modal, StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from './AppText';
@@ -64,9 +64,18 @@ export default function InteractiveMap({ markers = [], line = [], dashed = false
       flyTo(location.coords);
       return;
     }
-    const status = await location.request();
-    if (status === 'granted') setPendingLocate(true);
-    else Alert.alert('Lokasi tidak aktif', 'Izinkan akses lokasi di pengaturan HP untuk melihat posisimu di peta.');
+    // Pop-up izin lokasi (sama dengan saat aplikasi dibuka). Peta layar penuh ditutup dulu karena
+    // iOS tidak bisa menampilkan dua modal bertumpuk, lalu dibuka lagi setelah izin diberikan.
+    const wasFull = full;
+    if (wasFull) {
+      setFull(false);
+      await new Promise((r) => setTimeout(r, 400)); // tunggu animasi tutup selesai
+    }
+    const status = await location.ask('peta');
+    if (status === 'granted') {
+      if (wasFull) setFull(true);
+      setPendingLocate(true);
+    }
   };
 
   // izin baru diberikan → tunggu koordinat pertama, lalu terbang ke sana

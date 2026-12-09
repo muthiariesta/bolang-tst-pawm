@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
 import { getPlaces } from '../services/ApiService';
+import { getFoodImage } from '../data/placeImages';
 import { RULES, START_POINTS, TRAVEL_MODES } from '../data/constants';
 import { addDays, formatDateWithYear, toISODate } from '../utils/format';
 import { validateItinerary } from '../utils/validators';
@@ -98,7 +99,8 @@ export default function BuatItineraryScreen({ navigation, route }) {
       travel_mode: mode.api,
       max_hours: v.maxHours,
     };
-    navigation.navigate(ROUTES.MENYUSUN, { payload, placeCount: plan.selectedIds.length });
+    // Tempat makan Xplore ditambahkan setelah itinerary dibuat (lihat MenyusunScreen)
+    navigation.navigate(ROUTES.MENYUSUN, { payload, placeCount: plan.selectedIds.length, foods: plan.foods });
   };
 
   const goCatalog = () => navigation.navigate(ROUTES.MAIN, { screen: ROUTES.JELAJAHI });
@@ -153,6 +155,31 @@ export default function BuatItineraryScreen({ navigation, route }) {
             Belum ada tempat. Ketuk hati di kartu Jelajahi atau tombol di bawah.
           </AppText>
         )}
+        {plan.foods.length ? (
+          <>
+            <SectionHeader title="Tempat makan" meta={`${plan.foods.length} dari Bandung Xplore`} />
+            <View testID="selected-foods">
+              {plan.foods.map((f, i) => (
+                <SelectedPlaceRow
+                  key={`food-${f.id}`}
+                  place={f}
+                  index={i}
+                  isLast={i === plan.foods.length - 1}
+                  imageSource={getFoodImage(f)}
+                  meta={[f.cuisine || 'Kuliner', f.halal ? 'Halal' : null].filter(Boolean).join(' · ')}
+                  testIDPrefix="remove-food"
+                  onRemove={() => {
+                    plan.removeFood(f.id);
+                    toast.show(planToast(f, false, plan.count - 1));
+                  }}
+                />
+              ))}
+            </View>
+            <AppText variant="caption" color="muted">
+              Tempat makan diselipkan bergiliran di akhir tiap hari setelah rencana tersusun.
+            </AppText>
+          </>
+        ) : null}
         <DashedButton title="Tambah dari Katalog Tempat" onPress={goCatalog} testID="btn-add-catalog" />
         {errors.places ? (
           <AppText variant="caption" color="danger">

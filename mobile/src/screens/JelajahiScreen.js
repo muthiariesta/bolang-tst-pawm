@@ -41,7 +41,7 @@ import { MAX_WIDTH } from '../theme/layout';
 // Saat mencari atau memfilter, carousel disembunyikan dan judul daftar berganti.
 // Jarak di kartu diukur dari posisi pengguna secara real-time (LocationContext);
 // tanpa izin lokasi, acuannya Alun-Alun Bandung.
-// Tombol + di kartu tempat = tambah/hapus dari rencana. Kartu kuliner membuka Detail Kuliner.
+// Tombol + di kartu tempat & kuliner = tambah/hapus dari rencana. Kartu kuliner membuka Detail Kuliner.
 const CITY_CENTER = START_POINTS[0]; // pusat pencarian kuliner (15 km dari Alun-Alun)
 const NEAREST_COUNT = 6; // jumlah kartu di carousel "Paling dekat"
 const RAIL_CARD = 264; // lebar kartu di carousel (kartu berikutnya mengintip di kanan)
@@ -111,6 +111,15 @@ export default function JelajahiScreen({ navigation }) {
     },
     [plan, toast],
   );
+  // Tombol + di kartu kuliner: tempat makan masuk rencana dan ikut ke itinerary
+  const toggleFood = useCallback(
+    (f) => {
+      const adding = !plan.isFoodSelected(f.id);
+      plan.toggleFood(f);
+      toast.show(planToast(f, adding, plan.count + (adding ? 1 : -1)));
+    },
+    [plan, toast],
+  );
   // Jarak dari posisi pengguna; kuliner tanpa koordinat memakai jarak dari server (dari Alun-Alun)
   const distanceTo = (p) => location.distanceTo(p);
   const foodDistance = (f) => (f.lat != null && f.lon != null ? location.distanceTo(f) : location.isLive ? null : f.distance_m);
@@ -135,7 +144,7 @@ export default function JelajahiScreen({ navigation }) {
 
   const renderCard = (item, height) =>
     item.kind === 'food' ? (
-      <FoodPhotoCard food={item.data} height={height} distanceM={foodDistance(item.data)} onPress={() => openFood(item.data)} />
+      <FoodPhotoCard food={item.data} height={height} distanceM={foodDistance(item.data)} onPress={() => openFood(item.data)} selected={plan.isFoodSelected(item.data.id)} onToggleSelect={toggleFood} />
     ) : (
       <PlacePhotoCard place={item.data} height={height} distanceM={distanceTo(item.data)} onPress={() => openPlace(item.data)} selected={plan.isSelected(item.data.id)} onToggleSelect={toggle} />
     );
@@ -165,7 +174,12 @@ export default function JelajahiScreen({ navigation }) {
 
       {browsing && showAll && nearest.length ? (
         <View style={styles.section}>
-          <SectionHeader title={location.isLive ? 'Paling dekat denganmu' : 'Dekat Alun-Alun Bandung'} />
+          <SectionHeader
+            title={location.isLive ? 'Paling dekat denganmu' : 'Dekat Alun-Alun Bandung'}
+            // tanpa izin lokasi: tawarkan memakai lokasi pengguna
+            actionLabel={location.isLive ? undefined : 'Pakai lokasiku'}
+            onAction={() => location.ask('terdekat')}
+          />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
