@@ -70,6 +70,19 @@ export default function AuthScreen({ navigation, route }) {
         </AppText>
         <Segmented options={MODES} value={mode} onChange={changeMode} pill />
       </View>
+      {daftar ? (
+        <CustomInput
+          label="Nama"
+          value={values.nama}
+          onChangeText={handleChange('nama')}
+          error={errors.nama}
+          autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+          maxLength={80}
+          testID="input-nama"
+        />
+      ) : null}
       <CustomInput
         label="Email"
         value={values.email}
