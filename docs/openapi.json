@@ -748,6 +748,7 @@
           "route & weather"
         ],
         "summary": "Estimasi jarak & waktu tempuh (OSRM, fallback garis lurus)",
+        "description": "Jarak dan geometri dari OSRM. Waktu tempuh mobil dikali 1,5 dan motor 1,2 sebagai perkiraan kemacetan\nBandung, karena OSRM menghitung jalan kosong.",
         "operationId": "route_estimate_api_route_estimate_post",
         "requestBody": {
           "content": {
@@ -1526,14 +1527,14 @@
               {
                 "type": "integer",
                 "maximum": 240.0,
-                "minimum": 15.0
+                "minimum": 20.0
               },
               {
                 "type": "null"
               }
             ],
             "title": "Visit Min",
-            "description": "Lama makan (menit). Kosong = dari Xplore, atau 60"
+            "description": "Lama makan (menit, 20-240). Kosong = dari Xplore, atau 60"
           }
         },
         "type": "object",
@@ -1619,11 +1620,14 @@
           "travel_mode": {
             "type": "string",
             "enum": [
-              "driving",
-              "walking"
+              "mobil",
+              "motor",
+              "walking",
+              "driving"
             ],
             "title": "Travel Mode",
-            "default": "driving"
+            "description": "mobil, motor, atau walking. driving = mobil (nama lama)",
+            "default": "mobil"
           },
           "day_start": {
             "type": "string",
@@ -1644,7 +1648,7 @@
             },
             "type": "object",
             "title": "Visit Min",
-            "description": "Ubah lama kunjungan per place_id (menit)"
+            "description": "Ubah lama kunjungan per place_id (menit, 20-720)"
           }
         },
         "type": "object",
@@ -1699,7 +1703,8 @@
                 "type": "null"
               }
             ],
-            "title": "Visit Min"
+            "title": "Visit Min",
+            "description": "Lama kunjungan baru (menit, 20-720) per place_id, atau per id tempat makan (m_...)"
           },
           "status": {
             "anyOf": [
@@ -2174,11 +2179,14 @@
           "mode": {
             "type": "string",
             "enum": [
-              "driving",
-              "walking"
+              "mobil",
+              "motor",
+              "walking",
+              "driving"
             ],
             "title": "Mode",
-            "default": "driving"
+            "description": "mobil, motor, atau walking. driving = mobil (nama lama)",
+            "default": "mobil"
           }
         },
         "type": "object",

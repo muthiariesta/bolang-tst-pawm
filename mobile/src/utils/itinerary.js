@@ -102,7 +102,8 @@ export function totalDistanceM(dayPlan) {
 // ---- perkiraan isi jadwal (layar Buat Itinerary) -----------------------------
 // Sama dengan fallback backend: jarak garis lurus × 1,3; mobil/motor 30 km/jam, jalan kaki 4,5 km/jam.
 export const ROAD_FACTOR = 1.3;
-export const TRAVEL_SPEED_KMH = { driving: 30, walking: 4.5 };
+// Perkiraan kasar di aplikasi; jadwal sebenarnya dihitung server (OSRM + faktor macet: mobil 1,5x, motor 1,2x).
+export const TRAVEL_SPEED_KMH = { mobil: 22, motor: 28, driving: 22, walking: 4.5 };
 export const DEFAULT_VISIT_MIN = 60;
 
 export function travelMinutes(a, b, mode = 'driving') {
@@ -143,5 +144,6 @@ export function fillStatus({ totalMin = 0, days = 1, maxHours = 6, toleranceMin 
 
 // Label moda di kartu ringkasan. Backend hanya menyimpan driving/walking, jadi motor & mobil digabung.
 export function travelModeLabel(itinerary) {
-  return itinerary?.travel_mode === 'walking' ? 'Jalan kaki' : 'Motor/mobil';
+  const labels = { walking: 'Jalan kaki', motor: 'Motor', mobil: 'Mobil', driving: 'Mobil' };
+  return labels[itinerary?.travel_mode] || 'Mobil';
 }

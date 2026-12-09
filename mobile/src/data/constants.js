@@ -10,8 +10,8 @@ export const START_POINTS = [
 // Backend mendukung `driving` (OSRM) dan `walking` (estimasi).
 // Motor & mobil sama-sama memakai rute berkendara.
 export const TRAVEL_MODES = [
-  { key: 'motor', label: 'Motor', api: 'driving', icon: 'motorbike', iconSet: 'mci' },
-  { key: 'mobil', label: 'Mobil', api: 'driving', icon: 'car-outline', iconSet: 'ion' },
+  { key: 'motor', label: 'Motor', api: 'motor', icon: 'motorbike', iconSet: 'mci' },
+  { key: 'mobil', label: 'Mobil', api: 'mobil', icon: 'car-outline', iconSet: 'ion' },
   { key: 'jalan', label: 'Jalan', api: 'walking', icon: 'walk-outline', iconSet: 'ion' },
 ];
 

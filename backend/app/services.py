@@ -13,8 +13,17 @@ from .config import WIB
 from .errors import AppError
 
 WEATHER_TTL, ROUTE_TTL, COOLDOWN = 1800, 86400, 60
-SPEED_KMH = {"driving": 30, "walking": 4.5}
-ROAD_FACTOR = {"driving": 1.3, "walking": 1.2}
+# Moda perjalanan. "driving" = nama lama untuk mobil (tetap diterima supaya klien lama tidak rusak).
+# OSRM publik hanya punya profil mobil dan menghitung jalan kosong, jadi waktunya dikali faktor kemacetan
+# perkiraan untuk Bandung: mobil 1,5x, motor 1,2x (motor bisa menyelip). Jalan kaki memakai kecepatan tetap.
+MODES = ("mobil", "motor", "walking")
+TRAFFIC_FACTOR = {"mobil": 1.5, "motor": 1.2}
+SPEED_KMH = {"mobil": 22, "motor": 28, "walking": 4.5}  # untuk perkiraan garis lurus kalau OSRM gagal
+ROAD_FACTOR = {"mobil": 1.3, "motor": 1.3, "walking": 1.2}
+
+
+def normalize_mode(mode: str) -> str:
+    return "mobil" if mode in ("driving", None, "") else mode
 log = logging.getLogger("bolang.services")
 _cache: dict = {}
 _down_until: dict = {}
@@ -111,24 +120,26 @@ def weather(lat, lon, date):
 
 def route(a_lat, a_lon, b_lat, b_lon, mode="driving"):
     """RouteLeg: distance_m, duration_s, geometry ([[lon, lat], ...] mengikuti jalan), source (osrm | estimate | cache)."""
-    key = ("r", mode, round(a_lat, 4), round(a_lon, 4), round(b_lat, 4), round(b_lon, 4))
-    hit = _get(key, ROUTE_TTL)
-    if hit:
-        return {**hit, "source": "cache"}
-    if mode == "driving":
-        try:
-            j = _call("osrm", f"https://router.project-osrm.org/route/v1/driving/{a_lon},{a_lat};{b_lon},{b_lat}",
-                      {"overview": "simplified", "geometries": "geojson"})
-            r = j["routes"][0]
-            geom = [[round(x, 5), round(y, 5)] for x, y in r["geometry"]["coordinates"]]
-            out = {"distance_m": round(r["distance"]), "duration_s": round(r["duration"]), "geometry": geom}
-            _put(key, out)
-            return {**out, "source": "osrm"}
-        except Exception:
-            pass
+    mode = normalize_mode(mode)
+    if mode in TRAFFIC_FACTOR:
+        # rute jalan dari OSRM (profil mobil) dipakai bersama mobil & motor; waktunya disesuaikan per moda
+        key = ("r", "car", round(a_lat, 4), round(a_lon, 4), round(b_lat, 4), round(b_lon, 4))
+        hit, source = _get(key, ROUTE_TTL), "cache"
+        if not hit:
+            try:
+                j = _call("osrm", f"https://router.project-osrm.org/route/v1/driving/{a_lon},{a_lat};{b_lon},{b_lat}",
+                          {"overview": "simplified", "geometries": "geojson"})
+                r = j["routes"][0]
+                geom = [[round(x, 5), round(y, 5)] for x, y in r["geometry"]["coordinates"]]
+                hit, source = {"distance_m": round(r["distance"]), "duration_s": round(r["duration"]), "geometry": geom}, "osrm"
+                _put(key, hit)
+            except Exception:
+                hit = None
+        if hit:
+            return {**hit, "duration_s": round(hit["duration_s"] * TRAFFIC_FACTOR[mode]), "mode": mode, "source": source}
     km = haversine_km(a_lat, a_lon, b_lat, b_lon) * ROAD_FACTOR[mode]
     return {"distance_m": round(km * 1000), "duration_s": round(km / SPEED_KMH[mode] * 3600),
-            "geometry": [[a_lon, a_lat], [b_lon, b_lat]], "source": "estimate"}
+            "geometry": [[a_lon, a_lat], [b_lon, b_lat]], "mode": mode, "source": "estimate"}
 
 
 

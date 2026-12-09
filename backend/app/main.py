@@ -322,7 +322,8 @@ class Point(BaseModel):
 class RouteIn(BaseModel):
     from_: Point = Field(alias="from")
     to: Point
-    mode: Literal["driving", "walking"] = "driving"
+    mode: Literal["mobil", "motor", "walking", "driving"] = Field(
+        default="mobil", description="mobil, motor, atau walking. driving = mobil (nama lama)")
 
 
 FORECAST_DAYS = 16  # hari ini + 15 hari, batas prakiraan Open-Meteo
@@ -353,6 +354,8 @@ def get_weather(lat: float = Query(ge=-90, le=90, examples=[-6.9211]),
 
 @r.post("/route/estimate", tags=["route & weather"], summary="Estimasi jarak & waktu tempuh (OSRM, fallback garis lurus)")
 def route_estimate(b: RouteIn):
+    """Jarak dan geometri dari OSRM. Waktu tempuh mobil dikali 1,5 dan motor 1,2 sebagai perkiraan kemacetan
+    Bandung, karena OSRM menghitung jalan kosong."""
     leg = services.route(b.from_.lat, b.from_.lon, b.to.lat, b.to.lon, b.mode)
     return {**leg, "distance_km": round(leg["distance_m"] / 1000, 1), "duration_min": round(leg["duration_s"] / 60)}
 
@@ -363,16 +366,18 @@ class ItineraryIn(BaseModel):
     start_point: Point
     start_date: Date
     days: int = Field(default=1, ge=1, le=7)
-    travel_mode: Literal["driving", "walking"] = "driving"
+    travel_mode: Literal["mobil", "motor", "walking", "driving"] = Field(
+        default="mobil", description="mobil, motor, atau walking. driving = mobil (nama lama)")
     day_start: str = Field(default="08:00", pattern=HOURS)
     max_hours: int = Field(default=10, ge=1, le=12)
-    visit_min: Dict[str, int] = Field(default_factory=dict, description="Ubah lama kunjungan per place_id (menit)")
+    visit_min: Dict[str, int] = Field(default_factory=dict, description="Ubah lama kunjungan per place_id (menit, 20-720)")
 
 
 class ItineraryPatch(BaseModel):
     order: Optional[List[str]] = Field(default=None, description="Urutan baru place_ids (semua tempat)")
     locked: Optional[List[str]] = Field(default=None, description="place_ids yang dikunci posisinya")
-    visit_min: Optional[Dict[str, int]] = None
+    visit_min: Optional[Dict[str, int]] = Field(default=None, description="Lama kunjungan baru (menit, 20-720) per "
+                                                "place_id, atau per id tempat makan (m_...)")
     status: Optional[Literal["draft", "selesai"]] = None
 
 
@@ -385,10 +390,11 @@ class AddMealIn(BaseModel):
     xplore_id: int = Field(ge=1, description="ID tempat makan di Bandung Xplore (dari /context/food)", examples=[21])
     date: Optional[Date] = Field(default=None, description="Hari makan. Kosong = hari tempat after_place_id, atau hari pertama")
     after_place_id: Optional[str] = Field(default=None, description="Makan setelah tempat ini. Kosong = di akhir hari")
-    visit_min: Optional[int] = Field(default=None, ge=15, le=240, description="Lama makan (menit). Kosong = dari Xplore, atau 60")
+    visit_min: Optional[int] = Field(default=None, ge=20, le=240, description="Lama makan (menit, 20-240). Kosong = dari Xplore, atau 60")
 
 
 MAX_MEALS = 10
+MIN_VISIT, MAX_VISIT = 20, 720  # batas lama kunjungan per stop di itinerary (menit)
 
 
 def _weather_or_none(lat, lon, d):
@@ -444,13 +450,15 @@ def create_itinerary(b: ItineraryIn, user=Depends(security.current_user)):
         raise AppError(422, "VALIDATION_ERROR", "place_ids tidak boleh berulang.")
     if b.start_date < config.today():
         raise AppError(422, "DATE_OUT_OF_RANGE", "Tanggal mulai tidak boleh di masa lalu.")
+    if any(not MIN_VISIT <= v <= MAX_VISIT for v in b.visit_min.values()):
+        raise AppError(422, "VALIDATION_ERROR", f"Lama kunjungan harus {MIN_VISIT} sampai {MAX_VISIT} menit.")
     with db.conn() as c:
         catalog = db.all_places(c)
         missing = [i for i in b.place_ids if i not in catalog]
         if missing:
             raise AppError(404, "PLACE_NOT_FOUND", f"Tempat tidak ada di katalog: {', '.join(missing)}")
         params = {"start_point": b.start_point.model_dump(), "start_date": b.start_date.isoformat(), "days": b.days,
-                  "travel_mode": b.travel_mode, "day_start": b.day_start, "max_hours": b.max_hours,
+                  "travel_mode": services.normalize_mode(b.travel_mode), "day_start": b.day_start, "max_hours": b.max_hours,
                   "visit_min": b.visit_min}
         order, plan = _compute(params, b.place_ids, [], catalog, use_nn=True)
         iid, ts = uuid.uuid4().hex[:12], db.now()
@@ -495,16 +503,29 @@ def patch_itinerary(iid: str, b: ItineraryPatch, user=Depends(security.current_u
             if bad:
                 raise AppError(422, "VALIDATION_ERROR", f"locked berisi tempat di luar itinerary: {', '.join(bad)}")
             locked, recompute = b.locked, True
+        meals = json.loads(row["meals"] or "[]")
         if b.visit_min is not None:
-            params["visit_min"] = {**params["visit_min"], **b.visit_min}
+            # kunci = place_id (tempat katalog) atau id tempat makan (m_...) dari field meals
+            meal_ids = {m["id"] for m in meals}
+            bad = [k for k in b.visit_min if k not in order and k not in meal_ids]
+            if bad:
+                raise AppError(422, "VALIDATION_ERROR", f"visit_min berisi tempat di luar itinerary: {', '.join(bad)}")
+            if any(not MIN_VISIT <= v <= MAX_VISIT for v in b.visit_min.values()):
+                raise AppError(422, "VALIDATION_ERROR", f"Lama kunjungan harus {MIN_VISIT} sampai {MAX_VISIT} menit.")
+            for m in meals:
+                if m["id"] in b.visit_min:
+                    m["visit_min"] = b.visit_min[m["id"]]
+            places_only = {k: v for k, v in b.visit_min.items() if k not in meal_ids}
+            params["visit_min"] = {**params["visit_min"], **places_only}
             recompute = True
         if recompute:
-            # urutan manual dihormati apa adanya; tanpa order baru, stop tak terkunci diurutkan ulang
-            order, plan = _compute(params, order, locked, catalog, use_nn=b.order is None,
-                                   meals=json.loads(row["meals"] or "[]"))
+            # urutan manual dihormati; hanya perubahan kunci (tanpa order baru) yang mengurutkan ulang stop tak terkunci
+            order, plan = _compute(params, order, locked, catalog, use_nn=b.order is None and b.locked is not None,
+                                   meals=meals)
         status = b.status or row["status"]
-        c.execute("UPDATE itineraries SET status=?,params=?,order_ids=?,locked_ids=?,plan=?,updated_at=? WHERE id=?",
-                  (status, json.dumps(params), json.dumps(order), json.dumps(locked), json.dumps(plan), db.now(), iid))
+        c.execute("UPDATE itineraries SET status=?,params=?,order_ids=?,locked_ids=?,plan=?,meals=?,updated_at=? WHERE id=?",
+                  (status, json.dumps(params), json.dumps(order), json.dumps(locked), json.dumps(plan),
+                   json.dumps(meals), db.now(), iid))
         return _out(c.execute("SELECT * FROM itineraries WHERE id=?", (iid,)).fetchone(), catalog)
 
 

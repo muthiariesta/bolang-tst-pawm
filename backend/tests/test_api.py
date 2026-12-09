@@ -190,8 +190,12 @@ def test_weather_and_route_endpoints(c, monkeypatch):
     line = {"type": "LineString", "coordinates": [[107.6071, -6.9218], [107.615, -6.92], [107.63, -6.92]]}
     monkeypatch.setattr(services, "_http_get", lambda u, p=None: {"routes": [{"distance": 8200, "duration": 1260, "geometry": line}]})
     j = c.post("/api/route/estimate", json={"from": START, "to": {"lat": -6.92, "lon": 107.63}}).json()
-    assert j == {"distance_m": 8200, "duration_s": 1260, "source": "osrm", "distance_km": 8.2, "duration_min": 21,
-                 "geometry": [[107.6071, -6.9218], [107.615, -6.92], [107.63, -6.92]]}
+    assert j == {"distance_m": 8200, "duration_s": 1890, "source": "osrm", "distance_km": 8.2, "duration_min": 32,
+                 "mode": "mobil", "geometry": [[107.6071, -6.9218], [107.615, -6.92], [107.63, -6.92]]}  # 1260 x 1,5
+    motor = c.post("/api/route/estimate", json={"from": START, "to": {"lat": -6.92, "lon": 107.63}, "mode": "motor"}).json()
+    assert motor["duration_s"] == 1512 and motor["source"] == "cache" and motor["distance_m"] == 8200  # 1260 x 1,2
+    old = c.post("/api/route/estimate", json={"from": START, "to": {"lat": -6.92, "lon": 107.63}, "mode": "driving"}).json()
+    assert old["mode"] == "mobil" and old["duration_s"] == 1890  # nama lama tetap diterima
     assert c.post("/api/route/estimate", json={"from": START, "to": START, "mode": "walking"}).json()["source"] == "estimate"
 
 
@@ -400,6 +404,13 @@ def test_meal_from_xplore(c, monkeypatch):
     assert stops[1]["visit_min"] == 45 and j["meals"][0]["date"] == day and j["needs_refresh"] is False
     assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "after_place_id": first}).json()["error"] == "ALREADY_IN_ITINERARY"
     assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "date": "2099-01-01"}).json()["error"] == "DATE_OUT_OF_RANGE"
+    # ubah lama kunjungan: tempat katalog dan tempat makan lewat PATCH yang sama
+    mid = j["meals"][0]["id"]
+    j2 = c.patch(url, headers=h, json={"visit_min": {first: 30, mid: 90}}).json()
+    st = {s["place_snapshot"]["id"]: s["visit_min"] for s in j2["day_plans"][0]["stops"]}
+    assert st[first] == 30 and st["xplore:21"] == 90 and j2["meals"][0]["visit_min"] == 90
+    assert c.patch(url, headers=h, json={"visit_min": {"curug-dago": 30}}).json()["error"] == "VALIDATION_ERROR"
+    assert c.patch(url, headers=h, json={"visit_min": {first: 19}}).json()["error"] == "VALIDATION_ERROR"  # minimal 20
     # itinerary tetap bisa dibuka & diubah walaupun Xplore mati (pakai salinan)
     _fake_upstream(monkeypatch, {})
     assert c.get(url, headers=h).json()["meals"][0]["name"] == "Pasar Cihapit"
