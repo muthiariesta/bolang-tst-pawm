@@ -15,14 +15,14 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://bertigasamatitut.stei.fun/api",
-        "EXPO_PUBLIC_ORCHESTRATOR_URL": "https://bertigasamatitut.stei.fun/api",
+        "EXPO_PUBLIC_ORCHESTRATOR_URL": "https://bertigasamatitut-int.stei.fun/api",
         "EXPO_PUBLIC_USE_DUMMY": "false"
       }
     },
     "production": {
       "env": {
         "EXPO_PUBLIC_API_URL": "https://bertigasamatitut.stei.fun/api",
-        "EXPO_PUBLIC_ORCHESTRATOR_URL": "https://bertigasamatitut.stei.fun/api",
+        "EXPO_PUBLIC_ORCHESTRATOR_URL": "https://bertigasamatitut-int.stei.fun/api",
         "EXPO_PUBLIC_USE_DUMMY": "false"
       }
     }
