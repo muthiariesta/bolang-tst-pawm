@@ -145,3 +145,9 @@ export function departureLabel(startIso, today = toISODate()) {
   if (n === 1) return 'Berangkat besok';
   return `Berangkat ${n} hari lagi`;
 }
+
+// 700000 → "Rp700.000" (tanpa Intl supaya sama di semua mesin JavaScript)
+export function formatRupiah(value) {
+  const n = Math.round(Number(value) || 0);
+  return `Rp${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}

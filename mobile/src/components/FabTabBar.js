@@ -10,7 +10,8 @@ import { MIN_TOUCH } from '../theme/layout';
 // Komponen Figma "Nav/BottomBar-FAB": 4 tab + tombol bulat "+" di tengah (Buat Itinerary).
 // Dipakai sebagai `tabBar` Bottom Tab Navigator. Badge di FAB = jumlah tempat terpilih.
 //   <Tab.Navigator tabBar={(props) => <FabTabBar {...props} icons={...} onFabPress={...} fabBadge={count} />}>
-export default function FabTabBar({ state, descriptors, navigation, icons, onFabPress, fabBadge, fabLabel = 'Buat itinerary' }) {
+// fabOpen (khusus admin, Figma 64): tombol berubah jadi × dengan label "Tutup" saat menu pilihan terbuka.
+export default function FabTabBar({ state, descriptors, navigation, icons, onFabPress, fabBadge, fabLabel = 'Buat itinerary', fabOpen = false }) {
   const insets = useSafeAreaInsets();
   const routes = state.routes;
   const half = Math.ceil(routes.length / 2);
@@ -44,14 +45,22 @@ export default function FabTabBar({ state, descriptors, navigation, icons, onFab
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {routes.slice(0, half).map((r, i) => renderTab(r, i))}
       <View style={styles.fabSlot}>
-        <Pressable onPress={onFabPress} style={({ pressed }) => [styles.fab, pressed ? styles.pressed : null]} accessibilityRole="button" accessibilityLabel={fabLabel} testID="tabbar-fab">
-          <Icon name="add" size={30} color={COLORS.white} />
+        <Pressable
+          onPress={onFabPress}
+          style={({ pressed }) => [styles.fab, fabOpen ? styles.fabOpen : null, pressed ? styles.pressed : null]}
+          accessibilityRole="button"
+          accessibilityLabel={fabOpen ? 'Tutup' : fabLabel}
+          accessibilityState={fabOpen ? { expanded: true } : undefined}
+          testID="tabbar-fab"
+        >
+          <Icon name={fabOpen ? 'close' : 'add'} size={fabOpen ? 28 : 30} color={COLORS.white} />
           {fabBadge ? (
             <View style={styles.badge}>
               <AppText style={styles.badgeText}>{fabBadge > 9 ? '9+' : fabBadge}</AppText>
             </View>
           ) : null}
         </Pressable>
+        {fabOpen ? <AppText style={[styles.label, styles.fabLabel]}>Tutup</AppText> : null}
       </View>
       {routes.slice(half).map((r, i) => renderTab(r, i + half))}
     </View>
@@ -78,6 +87,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...SHADOW.float,
   },
+  // terbuka: tombol naik sedikit agar label "Tutup" sejajar label tab (tinggi slot = tinggi tab)
+  fabOpen: { marginTop: -32, marginBottom: 2 },
+  fabLabel: { color: COLORS.primaryDark, marginBottom: 4 },
   pressed: { opacity: 0.85 },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: FONTS.semibold, fontSize: 11, lineHeight: 14, color: COLORS.white },

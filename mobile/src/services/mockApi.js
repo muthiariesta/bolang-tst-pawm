@@ -1,7 +1,7 @@
 // API tiruan untuk mode dummy (EXPO_PUBLIC_USE_DUMMY=true).
 // Bentuk respons dibuat sama dengan microservice asli, termasuk aturan penjadwalan
 // yang disederhanakan: nearest neighbor, batas jam per hari, jam buka, RAIN_RISK.
-import { DUMMY_PLACES, DUMMY_TEMPLATES, DUMMY_STORIES, DUMMY_EVENTS, DUMMY_FOOD, DUMMY_USER, DUMMY_PASSWORD } from '../data/dummy';
+import { DUMMY_PLACES, DUMMY_TEMPLATES, DUMMY_STORIES, DUMMY_EVENTS, DUMMY_FOOD, DUMMY_AGENTS, DUMMY_USER, DUMMY_PASSWORD } from '../data/dummy';
 import { RULES } from '../data/constants';
 import { addDays, toISODate, diffDays } from '../utils/format';
 import { getHoursForDate, toMinutes } from '../utils/openingHours';
@@ -17,6 +17,7 @@ const fail = (status, code) => {
 const store = {
   places: [...DUMMY_PLACES],
   templates: [...DUMMY_TEMPLATES],
+  agents: DUMMY_AGENTS.map((a) => ({ ...a })),
   itineraries: [],
   users: [{ ...DUMMY_USER, password: DUMMY_PASSWORD }],
   seq: 1,
@@ -156,6 +157,7 @@ function makeItinerary(payload, owner) {
     start_point: payload.start_point,
     max_hours: payload.max_hours || RULES.defaultMaxHours,
     place_ids: payload.place_ids,
+    agent_id: payload.agent_id || null,
     needs_refresh: false,
     ...schedule(payload),
   };
@@ -322,8 +324,8 @@ export async function updateItinerary(token, id, patch) {
   const it = store.itineraries[idx];
   let next = { ...it };
   if (patch.status) next.status = patch.status;
-  if (patch.order || patch.locked || patch.visit_min) {
-    next = { ...next, needs_refresh: false, ...schedule(it, { order: patch.order, locked: patch.locked, visitMin: patch.visit_min }) };
+  if (patch.order || patch.locked) {
+    next = { ...next, needs_refresh: false, ...schedule(it, { order: patch.order, locked: patch.locked }) };
   }
   store.itineraries[idx] = next;
   return next;
@@ -402,3 +404,82 @@ export async function getNearbyFood(lat, lon) {
     .slice(0, 3);
 }
 
+
+// ---- agen ------------------------------------------------------------------
+const PUBLIC_AGENT_KEYS = ['id', 'name', 'services', 'vehicle', 'capacity', 'price_guide_per_day', 'price_transport'];
+const publicAgent = (a) => Object.fromEntries(PUBLIC_AGENT_KEYS.map((k) => [k, a[k]]));
+const agentPrice = (a) => Math.min(...a.services.map((s) => (s === 'pemandu' ? a.price_guide_per_day : a.price_transport)).filter((p) => p != null));
+const normalizeWa = (v) => {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('0')) d = `62${d.slice(1)}`;
+  return d;
+};
+
+function cleanAgent(d) {
+  const out = { ...d, services: [...new Set(d.services || [])].sort() };
+  if (!out.services.includes('pemandu')) out.price_guide_per_day = null;
+  if (!out.services.includes('transportasi')) Object.assign(out, { vehicle: null, capacity: null, price_transport: null });
+  if (!out.name || !out.whatsapp || !out.services.length) fail(422, 'VALIDATION_ERROR');
+  out.whatsapp = normalizeWa(out.whatsapp);
+  return out;
+}
+
+// Sama dengan backend: urut dari harga termurah (harga layanan yang difilter)
+export async function getAgents({ service } = {}) {
+  await wait();
+  const price = (a) => (service ? (service === 'pemandu' ? a.price_guide_per_day : a.price_transport) : agentPrice(a));
+  const items = store.agents
+    .filter((a) => !service || a.services.includes(service))
+    .sort((a, b) => price(a) - price(b) || a.name.localeCompare(b.name))
+    .map(publicAgent);
+  return { data: items, page: 1, total: items.length };
+}
+
+export async function getAgent(id) {
+  await wait(250);
+  const a = store.agents.find((x) => x.id === id);
+  if (!a) fail(404, 'AGENT_NOT_FOUND');
+  return publicAgent(a);
+}
+
+export async function contactAgent(token, id, { people } = {}) {
+  await wait(250);
+  const a = store.agents.find((x) => x.id === id);
+  if (!a) fail(404, 'AGENT_NOT_FOUND');
+  const message = [`Halo ${a.name}, saya menemukan Anda di aplikasi Bolang.`, people ? `Jumlah: ${people} orang.` : null, 'Saya ingin tanya ketersediaan. Terima kasih.'].filter(Boolean).join('\n');
+  return { agent_id: id, message, whatsapp_url: `https://wa.me/${a.whatsapp}?text=${encodeURIComponent(message)}` };
+}
+
+export async function adminGetAgents(token) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  const items = [...store.agents].sort((a, b) => a.name.localeCompare(b.name));
+  return { data: items, page: 1, total: items.length };
+}
+
+export async function createAgent(token, body) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  const agent = cleanAgent({ ...body, id: `agt_${Date.now().toString(16).slice(-8)}` });
+  store.agents.push(agent);
+  return agent;
+}
+
+export async function updateAgent(token, id, patch) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  const i = store.agents.findIndex((a) => a.id === id);
+  if (i < 0) fail(404, 'NOT_FOUND');
+  store.agents[i] = cleanAgent({ ...store.agents[i], ...patch });
+  return store.agents[i];
+}
+
+export async function deleteAgent(token, id) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  if (!store.agents.some((a) => a.id === id)) fail(404, 'NOT_FOUND');
+  store.agents = store.agents.filter((a) => a.id !== id);
+  store.itineraries.forEach((it) => {
+    if (it.agent_id === id) it.agent_id = null;
+  });
+}

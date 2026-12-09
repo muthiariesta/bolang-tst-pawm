@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Modal, StyleSheet } from 'react-native';
+import AgentOfferCard from '../components/AgentOfferCard';
 import AppText from '../components/AppText';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
@@ -21,12 +22,13 @@ import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
 import { useDialog } from '../context/DialogContext';
-import { getPlaces } from '../services/ApiService';
+import { getAgent, getAgents, getPlaces } from '../services/ApiService';
 import { getFoodImage } from '../data/placeImages';
+import { pricePerPerson } from '../data/agents';
 import { RULES, START_POINTS, TRAVEL_MODES } from '../data/constants';
-import { addDays, formatDateWithYear, toISODate } from '../utils/format';
+import { addDays, formatDateWithYear, formatRupiah, toISODate } from '../utils/format';
 import { validateItinerary } from '../utils/validators';
-import { estimatePlan, fillStatus } from '../utils/itinerary';
+import { estimatePlan, fillStatus, titleFromNames } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
 
 // Figma 20 · Buat Itinerary — Timeline (US-02)
@@ -42,6 +44,12 @@ export default function BuatItineraryScreen({ navigation, route }) {
   const { isLoggedIn, user } = useAuth();
   const today = toISODate();
   const [sheet, setSheet] = useState(null); // 'start' | 'date' | 'duration' | null
+
+  // Agen wisata (opsional): dipilih di layar Pilih Agen Wisata, kembali lewat route.params.agentId
+  const [agentId, setAgentId] = useState(null);
+  useEffect(() => {
+    if (route.params?.agentId !== undefined) setAgentId(route.params.agentId);
+  }, [route.params?.agentId]);
 
   // Dari template: isi ulang pilihan tempat
   useEffect(() => {
@@ -100,12 +108,33 @@ export default function BuatItineraryScreen({ navigation, route }) {
       days: v.days,
       travel_mode: mode.api,
       max_hours: v.maxHours,
+      ...(agent ? { agent_id: agent.id } : {}),
     };
     // Tempat makan Xplore ditambahkan setelah itinerary dibuat (lihat MenyusunScreen)
     navigation.navigate(ROUTES.MENYUSUN, { payload, placeCount: plan.selectedIds.length, foods: plan.foods });
   };
 
   const goCatalog = () => navigation.navigate(ROUTES.MAIN, { screen: ROUTES.JELAJAHI });
+
+  // Kartu "Tawaran agen" hanya tampil bila rute punya agen (Figma Card/Tawaran-Agen). Data dari GET /agents.
+  const routeKey = plan.selectedIds.join(',');
+  const offers = useApi(() => getAgents(), []);
+  const agentOffers = routeKey ? offers.data || [] : [];
+  // Agen terpilih: dari daftar tawaran, atau ambil sendiri bila tidak ada di daftar
+  const pickedAgent = useApi(() => (agentId && !agentOffers.some((a) => a.id === agentId) ? getAgent(agentId).catch(() => null) : Promise.resolve(null)), [agentId, offers.data]);
+  const agent = agentId ? agentOffers.find((a) => a.id === agentId) || pickedAgent.data : null;
+  const openAgents = () =>
+    navigation.navigate(ROUTES.PILIH_AGEN, {
+      placeIds: plan.selectedIds,
+      routeTitle: titleFromNames(selected.map((p) => p.name), 'Rencana baru'),
+      days: values.days,
+      startDate: values.startDate,
+      agentId,
+    });
+  const clearAgent = () => {
+    setAgentId(null);
+    navigation.setParams({ agentId: null });
+  };
   const firstName = String(user?.name || '').trim().split(/\s+/)[0];
 
   return (
@@ -177,9 +206,6 @@ export default function BuatItineraryScreen({ navigation, route }) {
                 />
               ))}
             </View>
-            <AppText variant="caption" color="muted">
-              Tempat makan diselipkan bergiliran di akhir tiap hari setelah rencana tersusun.
-            </AppText>
           </>
         ) : null}
         <DashedButton title="Tambah dari Katalog Tempat" onPress={goCatalog} testID="btn-add-catalog" />
@@ -194,6 +220,31 @@ export default function BuatItineraryScreen({ navigation, route }) {
           <AppText variant="caption" color="danger">
             {errors.maxHours}
           </AppText>
+        ) : null}
+
+        {/* Bantuan perjalanan: paling bawah, tepat sebelum "Susun rencana" */}
+        {agentOffers.length ? (
+          <>
+            <SectionHeader title="Bantuan perjalanan" meta="Opsional" />
+            {agent ? (
+              <AgentOfferCard
+                tag="Agen terpilih"
+                title={agent.name}
+                text={`${agent.vehicle} · ${formatRupiah(agent.priceGroup)}/grup`}
+                ctaLabel="Ganti agen"
+                onPress={openAgents}
+                onClear={clearAgent}
+                testID="agent-offer"
+              />
+            ) : (
+              <AgentOfferCard
+                title="Butuh pemandu & transportasi?"
+                text={`${agentOffers.length} agen mitra · mulai ${formatRupiah(Math.min(...agentOffers.map(pricePerPerson)))}/orang`}
+                onPress={openAgents}
+                testID="agent-offer"
+              />
+            )}
+          </>
         ) : null}
       </Screen>
 

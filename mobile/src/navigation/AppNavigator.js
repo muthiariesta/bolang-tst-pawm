@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as SplashScreen from 'expo-splash-screen';
+import AdminAddMenu from '../components/AdminAddMenu';
 import FabTabBar from '../components/FabTabBar';
 import LocationPermissionModal from '../components/LocationPermissionModal';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,9 @@ import MenyusunScreen from '../screens/MenyusunScreen';
 import DetailItineraryScreen from '../screens/DetailItineraryScreen';
 import UsulanPenggantiScreen from '../screens/UsulanPenggantiScreen';
 import AdminTambahTempatScreen from '../screens/AdminTambahTempatScreen';
+import AdminTambahAgenScreen from '../screens/AdminTambahAgenScreen';
+import AdminDetailAgenScreen from '../screens/AdminDetailAgenScreen';
+import PilihAgenScreen from '../screens/PilihAgenScreen';
 import TentangScreen from '../screens/TentangScreen';
 
 const Stack = createNativeStackNavigator();
@@ -44,14 +48,32 @@ const navTheme = {
 function MainTabs({ navigation }) {
   const { count } = usePlan();
   const { isAdmin } = useAuth();
+  // Admin: tombol + membuka pilihan "Tempat baru" / "Agen wisata" (Figma 64)
+  const [addOpen, setAddOpen] = useState(false);
+  const closeAdd = useCallback(() => setAddOpen(false), []);
+  const pickAdd = useCallback(
+    (key) => {
+      setAddOpen(false);
+      navigation.navigate(key === 'agen' ? ROUTES.ADMIN_TAMBAH_AGEN : ROUTES.ADMIN_TAMBAH_TEMPAT);
+    },
+    [navigation],
+  );
+  useEffect(() => {
+    if (!isAdmin) setAddOpen(false);
+  }, [isAdmin]);
   return (
     <Tab.Navigator
       screenOptions={{ headerShown: false }}
+      screenListeners={isAdmin ? { tabPress: closeAdd } : undefined}
       // Tombol + di tengah: wisatawan → Buat Itinerary (badge = jumlah tempat terpilih),
-      // admin → Tambah Tempat ke Katalog Tempat
+      // admin → menu pilihan Tambah Tempat / Tambah Agen. Menu digambar sebelum tab bar
+      // agar tab bar (dan tombol ×) tetap di atasnya.
       tabBar={(props) =>
         isAdmin ? (
-          <FabTabBar {...props} icons={TAB_ICONS} fabLabel="Tambah tempat" onFabPress={() => navigation.navigate(ROUTES.ADMIN_TAMBAH_TEMPAT)} />
+          <>
+            <AdminAddMenu visible={addOpen} onClose={closeAdd} onSelect={pickAdd} />
+            <FabTabBar {...props} icons={TAB_ICONS} fabLabel="Tambah" fabOpen={addOpen} onFabPress={() => setAddOpen((o) => !o)} />
+          </>
         ) : (
           <FabTabBar {...props} icons={TAB_ICONS} fabBadge={count} onFabPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />
         )
@@ -67,7 +89,7 @@ function MainTabs({ navigation }) {
 
 // Stack utama: Tab (Main) → layar detail menutupi tab bar.
 export default function AppNavigator({ fontsLoaded }) {
-  const { ready, token } = useAuth();
+  const { ready, token, isAdmin } = useAuth();
   const appReady = ready && fontsLoaded;
 
   useEffect(() => {
@@ -96,7 +118,16 @@ export default function AppNavigator({ fontsLoaded }) {
           component={UsulanPenggantiScreen}
           options={{ presentation: 'transparentModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: 'transparent' } }}
         />
-        <Stack.Screen name={ROUTES.ADMIN_TAMBAH_TEMPAT} component={AdminTambahTempatScreen} />
+        <Stack.Screen name={ROUTES.PILIH_AGEN} component={PilihAgenScreen} />
+        {/* Layar admin hanya didaftarkan untuk akun admin: akun lain tidak bisa membukanya sama sekali.
+            Setiap layar juga punya penjaga sendiri (AdminOnly) sebagai lapis kedua. */}
+        {isAdmin ? (
+          <Stack.Group>
+            <Stack.Screen name={ROUTES.ADMIN_TAMBAH_TEMPAT} component={AdminTambahTempatScreen} />
+            <Stack.Screen name={ROUTES.ADMIN_TAMBAH_AGEN} component={AdminTambahAgenScreen} />
+            <Stack.Screen name={ROUTES.ADMIN_DETAIL_AGEN} component={AdminDetailAgenScreen} />
+          </Stack.Group>
+        ) : null}
         <Stack.Screen name={ROUTES.TENTANG} component={TentangScreen} />
       </Stack.Navigator>
       {/* Muncul sekali setelah splash screen: minta izin lokasi untuk jarak real-time */}

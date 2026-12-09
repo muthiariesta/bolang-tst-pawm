@@ -139,3 +139,10 @@ export const DUMMY_FOOD = [
 
 export const DUMMY_USER = { id: 'u-demo', name: 'Sari Wulandari', email: 'demo@bolang.id', role: 'admin' };
 export const DUMMY_PASSWORD = 'bolang2026';
+
+// Agen mitra, bentuk sama dengan GET /admin/agents. Nomor WhatsApp hanya contoh (bukan nomor asli).
+export const DUMMY_AGENTS = [
+  { id: 'agt_sora', name: 'Sora Trip Bandung', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 4, price_guide_per_day: 250000, price_transport: 450000, whatsapp: '6280000000001' },
+  { id: 'agt_parahyangan', name: 'Parahyangan Jelajah', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 4, price_guide_per_day: 300000, price_transport: 450000, whatsapp: '6280000000002' },
+  { id: 'agt_ciwidey', name: 'Kawan Ciwidey Tour', services: ['pemandu', 'transportasi'], vehicle: 'Elf', capacity: 6, price_guide_per_day: 400000, price_transport: 750000, whatsapp: '6280000000003' },
+];

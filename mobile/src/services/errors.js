@@ -12,6 +12,7 @@ export const FRIENDLY_MESSAGES = {
   FORBIDDEN: 'Kamu tidak punya akses untuk aksi ini.',
   NOT_FOUND: 'Data tidak ditemukan.',
   PLACE_NOT_FOUND: 'Tempat tidak ditemukan di Katalog Tempat.',
+  AGENT_NOT_FOUND: 'Agen tidak ditemukan.',
   VALIDATION_ERROR: 'Data belum lengkap atau tidak valid.',
   INVALID_ORDER: 'Urutan stop tidak valid.',
   ALREADY_IN_ITINERARY: 'Tempat ini sudah ada di itinerary.',

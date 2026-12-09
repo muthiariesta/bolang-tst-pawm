@@ -4,6 +4,7 @@
 //   EXPO_PUBLIC_USE_DUMMY=true   → pakai data dummy (src/services/mockApi.js), tanpa server
 import { ApiError, friendlyMessage } from './errors';
 import * as mock from './mockApi';
+import { toAgent } from '../data/agents';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
 const ORCHESTRATOR_URL = (process.env.EXPO_PUBLIC_ORCHESTRATOR_URL || '').replace(/\/+$/, '');
@@ -155,7 +156,7 @@ export function addMeal(token, id, meal) {
   return USE_DUMMY ? mock.addMeal(token, id, meal) : orchestrator(`/itineraries/${encodeURIComponent(id)}/meals`, { method: 'POST', token, body: meal });
 }
 
-// patch: { order?, locked?, visit_min?, status? }
+// patch: { order?, locked?, status?, agent_id? }
 export function updateItinerary(token, id, patch) {
   return USE_DUMMY
     ? mock.updateItinerary(token, id, patch)
@@ -180,6 +181,44 @@ export async function getTemplates(params = {}) {
 // Admin: hapus template, termasuk yang dibagikan pengguna (DELETE /admin/templates/{id})
 export function deleteTemplate(token, id) {
   return USE_DUMMY ? mock.deleteTemplate(token, id) : request(`/admin/templates/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+}
+
+// ---- Agen pemandu & transportasi ------------------------------------------------
+// Semua fungsi agen mengembalikan bentuk layar (lihat toAgent di data/agents.js).
+
+// Agen untuk wisatawan, urut dari harga termurah. params: { service? } ('pemandu' | 'transportasi')
+export async function getAgents(params = {}) {
+  const data = USE_DUMMY ? await mock.getAgents(params) : await request('/agents', { query: params });
+  return unwrapList(data).items.map(toAgent);
+}
+
+export async function getAgent(id) {
+  return toAgent(USE_DUMMY ? await mock.getAgent(id) : await request(`/agents/${encodeURIComponent(id)}`));
+}
+
+// Link WhatsApp berisi pesan siap kirim → { agent_id, message, whatsapp_url }. token opsional.
+// body: { itinerary_id?, people? }
+export function contactAgent(token, id, body = {}) {
+  return USE_DUMMY ? mock.contactAgent(token, id, body) : request(`/agents/${encodeURIComponent(id)}/contact`, { method: 'POST', token, body });
+}
+
+// Admin: semua agen termasuk nomor WhatsApp (GET /admin/agents)
+export async function adminGetAgents(token) {
+  const data = USE_DUMMY ? await mock.adminGetAgents(token) : await request('/admin/agents', { token });
+  return unwrapList(data).items.map(toAgent);
+}
+
+// Admin: body dari toAgentBody (isi form Tambah Agen Wisata)
+export async function createAgent(token, body) {
+  return toAgent(USE_DUMMY ? await mock.createAgent(token, body) : await request('/admin/agents', { method: 'POST', token, body }));
+}
+
+export async function updateAgent(token, id, patch) {
+  return toAgent(USE_DUMMY ? await mock.updateAgent(token, id, patch) : await request(`/admin/agents/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: patch }));
+}
+
+export function deleteAgent(token, id) {
+  return USE_DUMMY ? mock.deleteAgent(token, id) : request(`/admin/agents/${encodeURIComponent(id)}`, { method: 'DELETE', token });
 }
 
 // ---- Rute & cuaca publik -----------------------------------------------------

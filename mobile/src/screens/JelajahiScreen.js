@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, FlatList, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import AppText from '../components/AppText';
+import AgentRow from '../components/AgentRow';
 import AnnouncementModal from '../components/AnnouncementModal';
 import Avatar from '../components/Avatar';
 import CategoryChips from '../components/CategoryChips';
@@ -11,6 +12,7 @@ import FoodPhotoCard from '../components/FoodPhotoCard';
 import HeaderBar from '../components/HeaderBar';
 import Icon from '../components/Icon';
 import IconButton from '../components/IconButton';
+import LineTabs from '../components/LineTabs';
 import PlacePhotoCard from '../components/PlacePhotoCard';
 import SectionHeader from '../components/SectionHeader';
 import StateView from '../components/StateView';
@@ -22,6 +24,7 @@ import { useLocation } from '../context/LocationContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
 import { getPlaces, getEvents, getNearbyFood } from '../services/ApiService';
+import { useAdminAgents } from '../services/agentStore';
 import { START_POINTS } from '../data/constants';
 import { addDays, toISODate } from '../utils/format';
 import { buildExploreList } from '../utils/explore';
@@ -45,9 +48,14 @@ import { MAX_WIDTH } from '../theme/layout';
 const CITY_CENTER = START_POINTS[0]; // pusat pencarian kuliner (15 km dari Alun-Alun)
 const NEAREST_COUNT = 6; // jumlah kartu di carousel "Paling dekat"
 const RAIL_CARD = 264; // lebar kartu di carousel (kartu berikutnya mengintip di kanan)
+// Khusus admin (Figma 66 & 67): tab Tempat / Agen di bawah kolom cari
+const ADMIN_TABS = [
+  { key: 'tempat', label: 'Tempat' },
+  { key: 'agen', label: 'Agen' },
+];
 
 export default function JelajahiScreen({ navigation }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const plan = usePlan();
   const toast = useToast();
   const location = useLocation();
@@ -58,6 +66,12 @@ export default function JelajahiScreen({ navigation }) {
   const [space, setSpace] = useState('semua'); // filter pop-up: 'semua' | 'indoor' | 'outdoor'
   // modal: null | { type: 'filter' } | { type: 'announce' } | { type: 'event', event, fromAnnounce }
   const [modal, setModal] = useState(null);
+  // Admin saja: tab Agen menampilkan daftar agen mitra (wisatawan selalu melihat tampilan Tempat)
+  const [adminTab, setAdminTab] = useState('tempat');
+  const agentTab = isAdmin && adminTab === 'agen';
+  // Data agen dari GET /admin/agents, diambil saat admin pertama kali membuka tab Agen
+  const adminAgents = useAdminAgents({ enabled: agentTab });
+  const agents = adminAgents.agents;
 
   const { data, loading, error, refreshing, refetch, reload } = useApi(() => getPlaces(), []);
   const places = useMemo(() => data?.items || [], [data]);
@@ -72,10 +86,14 @@ export default function JelajahiScreen({ navigation }) {
   const bannerEvents = todayEvents.length ? todayEvents : weekEvents;
 
   const refreshAll = useCallback(() => {
+    if (agentTab) {
+      adminAgents.refetch();
+      return;
+    }
     refetch();
     events.refetch();
     food.refetch();
-  }, [refetch, events, food]);
+  }, [refetch, events, food, agentTab, adminAgents]);
 
   const foods = useMemo(() => food.data || [], [food.data]);
 
@@ -100,6 +118,12 @@ export default function JelajahiScreen({ navigation }) {
   const onlyFood = filter === KULINER_FILTER.key;
 
   const browsing = !query.trim(); // info tambahan disembunyikan saat mencari
+  const agentList = useMemo(() => {
+    if (!agentTab) return [];
+    const q = query.trim().toLowerCase();
+    return agents.filter((a) => !q || a.name.toLowerCase().includes(q));
+  }, [agentTab, agents, query]);
+  const openAgent = useCallback((a) => navigation.navigate(ROUTES.ADMIN_DETAIL_AGEN, { agentId: a.id }), [navigation]);
   const openPlace = useCallback((place) => navigation.navigate(ROUTES.DETAIL_TEMPAT, { placeId: place.id, place }), [navigation]);
   const openFood = useCallback((f) => navigation.navigate(ROUTES.DETAIL_KULINER, { food: f }), [navigation]);
   // Umpan balik setelah menekan +: toast bergaya Bolang (juga diumumkan ke pembaca layar)
@@ -162,45 +186,54 @@ export default function JelajahiScreen({ navigation }) {
       </View>
       <View style={styles.searchRow}>
         <View style={styles.flex}>
-          <CustomInput icon="search" rounded placeholder="Cari tempat atau kuliner" value={query} onChangeText={setQuery} returnKeyType="search" clearButtonMode="while-editing" testID="search" />
+          <CustomInput icon="search" rounded placeholder={isAdmin ? 'Cari tempat atau agen' : 'Cari tempat atau kuliner'} value={query} onChangeText={setQuery} returnKeyType="search" clearButtonMode="while-editing" testID="search" />
         </View>
-        <View>
-          <IconButton name="options-outline" size={50} iconSize={22} onPress={() => setModal({ type: 'filter' })} accessibilityLabel={`Filter indoor atau outdoor, sekarang ${spaceLabel(space)}`} style={styles.filterBtn} testID="btn-filter" />
-          {space !== 'semua' ? <View style={styles.filterDot} /> : null}
-        </View>
+        {agentTab ? null : (
+          <View>
+            <IconButton name="options-outline" size={50} iconSize={22} onPress={() => setModal({ type: 'filter' })} accessibilityLabel={`Filter indoor atau outdoor, sekarang ${spaceLabel(space)}`} style={styles.filterBtn} testID="btn-filter" />
+            {space !== 'semua' ? <View style={styles.filterDot} /> : null}
+          </View>
+        )}
       </View>
-      <CategoryChips items={chips} selected={filter} onSelect={setFilter} style={{ marginHorizontal: -gutter }} />
-      {browsing ? <EventBannerCarousel events={bannerEvents} onPressEvent={(e) => openEvent(e)} /> : null}
+      {isAdmin ? <LineTabs items={ADMIN_TABS} value={adminTab} onChange={setAdminTab} /> : null}
+      {agentTab ? (
+        <SectionHeader title={browsing ? 'Agen mitra' : `Hasil untuk "${query.trim()}"`} meta={`${agentList.length} agen`} />
+      ) : (
+        <>
+          <CategoryChips items={chips} selected={filter} onSelect={setFilter} style={{ marginHorizontal: -gutter }} />
+          {browsing ? <EventBannerCarousel events={bannerEvents} onPressEvent={(e) => openEvent(e)} /> : null}
 
-      {browsing && showAll && nearest.length ? (
-        <View style={styles.section}>
+          {browsing && showAll && nearest.length ? (
+            <View style={styles.section}>
+              <SectionHeader
+                title={location.isLive ? 'Paling dekat denganmu' : 'Dekat Alun-Alun Bandung'}
+                // tanpa izin lokasi: tawarkan memakai lokasi pengguna
+                actionLabel={location.isLive ? undefined : 'Pakai lokasiku'}
+                onAction={() => location.ask('terdekat')}
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -gutter }}
+                contentContainerStyle={[styles.rail, { paddingHorizontal: gutter }]}
+                snapToInterval={RAIL_CARD + 12}
+                decelerationRate="fast"
+                testID="nearest-rail"
+              >
+                {nearest.map((item) => (
+                  <View key={`near-${item.key}`} style={{ width: RAIL_CARD }}>
+                    {renderCard(item, 230)}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
           <SectionHeader
-            title={location.isLive ? 'Paling dekat denganmu' : 'Dekat Alun-Alun Bandung'}
-            // tanpa izin lokasi: tawarkan memakai lokasi pengguna
-            actionLabel={location.isLive ? undefined : 'Pakai lokasiku'}
-            onAction={() => location.ask('terdekat')}
+            title={!browsing ? `Hasil untuk "${query.trim()}"` : showAll ? 'Jelajahi semua' : listTitle}
           />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -gutter }}
-            contentContainerStyle={[styles.rail, { paddingHorizontal: gutter }]}
-            snapToInterval={RAIL_CARD + 12}
-            decelerationRate="fast"
-            testID="nearest-rail"
-          >
-            {nearest.map((item) => (
-              <View key={`near-${item.key}`} style={{ width: RAIL_CARD }}>
-                {renderCard(item, 230)}
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      <SectionHeader
-        title={!browsing ? `Hasil untuk "${query.trim()}"` : showAll ? 'Jelajahi semua' : listTitle}
-      />
+        </>
+      )}
     </View>
   );
 
@@ -235,17 +268,25 @@ export default function JelajahiScreen({ navigation }) {
         <FlatList
           key={numColumns} // wajib: paksa render ulang saat jumlah kolom berubah
           style={styles.list}
-          data={listData}
+          data={agentTab ? agentList : listData}
           numColumns={numColumns}
-          keyExtractor={(item) => item.key}
+          keyExtractor={(item) => (agentTab ? `agent-${item.id}` : item.key)}
           ListHeaderComponent={header}
           contentContainerStyle={{ paddingHorizontal: gutter - cellPad, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
+          refreshControl={<RefreshControl refreshing={agentTab ? adminAgents.refreshing : refreshing} onRefresh={refreshAll} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
           initialNumToRender={5}
           windowSize={7}
           ListEmptyComponent={
-            onlyFood && food.error ? (
+            agentTab && adminAgents.loading ? (
+              <StateView compact loading />
+            ) : agentTab && adminAgents.error && !adminAgents.loaded ? (
+              <StateView compact error={adminAgents.error} onRetry={adminAgents.refetch} />
+            ) : agentTab && !agents.length ? (
+              <StateView compact empty emptyIcon="briefcase-outline" emptyTitle="Belum ada agen" emptyText="Tambah agen mitra lewat tombol + di bawah." />
+            ) : agentTab ? (
+              <StateView compact empty emptyTitle="Agen tidak ditemukan" emptyText="Coba kata kunci lain." />
+            ) : onlyFood && food.error ? (
               <StateView compact error={food.error} onRetry={food.refetch} />
             ) : onlyFood ? (
               <StateView compact empty emptyTitle="Kuliner tidak ditemukan" emptyText="Coba kata kunci lain atau pilih kategori Semua." />
@@ -255,7 +296,7 @@ export default function JelajahiScreen({ navigation }) {
           }
           renderItem={({ item }) => (
             <View style={{ width: `${100 / numColumns}%`, paddingHorizontal: cellPad, paddingVertical: 7 }}>
-              {renderCard(item, 200)}
+              {agentTab ? <AgentRow agent={item} onPress={openAgent} /> : renderCard(item, 200)}
             </View>
           )}
         />

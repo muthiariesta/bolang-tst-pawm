@@ -92,6 +92,24 @@ export function validatePlace(values) {
   return errors;
 }
 
+// Form Admin Tambah Agen Wisata (Figma 65). Harga & kapasitas berupa teks digit.
+export function validateAgent(values) {
+  const errors = {};
+  const services = values.services || [];
+  if (String(values.name || '').trim().length < 3) errors.name = 'Nama agen minimal 3 huruf';
+  const phone = String(values.contact || '').replace(/[^\d+]/g, '');
+  if (!phone) errors.contact = 'Isi nomor WhatsApp agen';
+  else if (!/^(\+62|62|0)8\d{7,12}$/.test(phone)) errors.contact = 'Nomor WhatsApp tidak valid, mis. 0812-2345-6789';
+  if (!services.length) errors.services = 'Pilih minimal satu layanan';
+  const hasTransport = services.includes('transportasi');
+  if (hasTransport && String(values.vehicleType || '').trim().length < 2) errors.vehicleType = 'Isi jenis kendaraan';
+  const cap = Number(values.groupSize);
+  if (hasTransport && (!Number.isInteger(cap) || cap < 1 || cap > 60)) errors.groupSize = 'Kapasitas 1–60 orang';
+  if (services.includes('pemandu') && !(Number(values.priceGuide) > 0)) errors.priceGuide = 'Isi harga pemandu';
+  if (hasTransport && !(Number(values.priceTransport) > 0)) errors.priceTransport = 'Isi harga transportasi';
+  return errors;
+}
+
 export function hasErrors(errors) {
   return Object.keys(errors).length > 0;
 }
