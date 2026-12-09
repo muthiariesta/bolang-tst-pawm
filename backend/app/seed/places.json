@@ -2,6 +2,7 @@
   {
     "id": "tangkuban-parahu",
     "name": "Gunung Tangkuban Parahu",
+    "description": "Gunung api aktif di utara Bandung dengan Kawah Ratu yang bisa dilihat dari bibir kawah. Bentuknya mirip perahu terbalik, sesuai legenda Sangkuriang.",
     "lat": -6.7737501,
     "lon": 107.6322007,
     "region_code": "32.13.29",
@@ -49,6 +50,7 @@
   {
     "id": "orchid-forest-cikole",
     "name": "Orchid Forest Cikole",
+    "description": "Taman anggrek di tengah hutan pinus Cikole, Lembang, dengan jembatan gantung di antara pepohonan. Ramai untuk berfoto, terutama sore hari.",
     "lat": -6.7799539,
     "lon": 107.632364,
     "region_code": "32.17.01",
@@ -96,6 +98,7 @@
   {
     "id": "curug-dago",
     "name": "Curug Dago",
+    "description": "Air terjun kecil di aliran Sungai Cikapundung, kawasan Dago. Di dekatnya ada prasasti peninggalan Raja Thailand dari akhir abad ke-19.",
     "lat": -6.8655593,
     "lon": 107.6156121,
     "region_code": "32.73.02",
@@ -143,6 +146,7 @@
   {
     "id": "museum-geologi",
     "name": "Museum Geologi",
+    "description": "Museum di Jalan Diponegoro yang memamerkan batuan, fosil, dan replika kerangka dinosaurus. Cocok untuk wisata edukasi keluarga.",
     "lat": -6.9007162,
     "lon": 107.6214553,
     "region_code": "32.73.18",
@@ -187,6 +191,7 @@
   {
     "id": "trans-studio-bandung",
     "name": "Trans Studio Bandung",
+    "description": "Taman hiburan dalam ruangan dengan wahana permainan dan pertunjukan. Bisa dikunjungi saat hujan.",
     "lat": -6.9255416,
     "lon": 107.6336983,
     "region_code": "32.73.12",
@@ -234,6 +239,7 @@
   {
     "id": "gedung-sate",
     "name": "Gedung Sate",
+    "description": "Kantor Gubernur Jawa Barat bergaya arsitektur Indo-Eropa dengan ornamen tusuk sate di atapnya. Ada museum kecil tentang sejarah gedung ini.",
     "lat": -6.902477,
     "lon": 107.618782,
     "region_code": "32.73.09",
@@ -278,6 +284,7 @@
   {
     "id": "alun-alun-bandung",
     "name": "Alun-Alun Bandung",
+    "description": "Alun-alun di pusat kota berlantai rumput sintetis, tepat di depan Masjid Raya Bandung. Tempat santai sambil melihat suasana kota.",
     "lat": -6.92197,
     "lon": 107.60694,
     "region_code": "32.73.11",
@@ -325,6 +332,7 @@
   {
     "id": "masjid-raya-bandung",
     "name": "Masjid Raya Bandung",
+    "description": "Masjid utama Kota Bandung dengan dua menara kembar di sisi alun-alun. Pada waktu tertentu menaranya dibuka untuk melihat kota dari atas.",
     "lat": -6.9216,
     "lon": 107.6066,
     "region_code": "32.73.11",
@@ -372,6 +380,7 @@
   {
     "id": "jalan-braga",
     "name": "Jalan Braga",
+    "description": "Jalan bersejarah dengan deretan bangunan kolonial, kafe, dan galeri. Paling hidup sore sampai malam.",
     "lat": -6.9175,
     "lon": 107.6094,
     "region_code": "32.73.19",
@@ -419,6 +428,7 @@
   {
     "id": "cikapundung-riverspot",
     "name": "Cikapundung Riverspot",
+    "description": "Ruang publik di tepi Sungai Cikapundung dekat Jalan Braga dan Asia Afrika. Tempat duduk santai sebentar di tengah kota.",
     "lat": -6.92,
     "lon": 107.6097,
     "region_code": "32.73.19",
@@ -466,6 +476,7 @@
   {
     "id": "taman-balai-kota-bandung",
     "name": "Taman Balai Kota Bandung",
+    "description": "Taman di halaman Balai Kota Bandung dengan pepohonan rindang dan berbagai sudut duduk. Dekat dengan Jalan Braga.",
     "lat": -6.9115,
     "lon": 107.6094,
     "region_code": "32.73.19",
@@ -513,6 +524,7 @@
   {
     "id": "museum-kota-bandung",
     "name": "Museum Kota Bandung",
+    "description": "Museum tentang sejarah dan perkembangan Kota Bandung. Menempati bangunan lama di Jalan Aceh, dekat Balai Kota.",
     "lat": -6.91,
     "lon": 107.6097,
     "region_code": "32.73.19",
@@ -557,6 +569,7 @@
   {
     "id": "gedung-indonesia-menggugat",
     "name": "Gedung Indonesia Menggugat",
+    "description": "Bekas gedung pengadilan tempat Soekarno membacakan pledoi Indonesia Menggugat pada 1930. Kini menjadi ruang sejarah dan budaya.",
     "lat": -6.9165,
     "lon": 107.6132,
     "region_code": "32.73.19",
@@ -598,6 +611,7 @@
   {
     "id": "museum-mandala-wangsit-siliwangi",
     "name": "Museum Mandala Wangsit Siliwangi",
+    "description": "Museum militer Divisi Siliwangi yang menyimpan senjata, kendaraan, dan dokumentasi perjuangan kemerdekaan.",
     "lat": -6.9157,
     "lon": 107.6113,
     "region_code": "32.73.19",
@@ -639,6 +653,7 @@
   {
     "id": "taman-lalu-lintas",
     "name": "Taman Lalu Lintas Ade Irma Suryani",
+    "description": "Taman bermain anak untuk belajar rambu lalu lintas, dengan kereta mini dan berbagai wahana sederhana.",
     "lat": -6.9104,
     "lon": 107.6158,
     "region_code": "32.73.19",
@@ -683,6 +698,7 @@
   {
     "id": "museum-pos-indonesia",
     "name": "Museum Pos Indonesia",
+    "description": "Museum di samping Gedung Sate yang memamerkan koleksi perangko dan sejarah layanan pos di Indonesia.",
     "lat": -6.9024,
     "lon": 107.6201,
     "region_code": "32.73.09",
@@ -727,6 +743,7 @@
   {
     "id": "taman-lansia",
     "name": "Taman Lansia",
+    "description": "Taman kota yang teduh di sekitar Jalan Cisangkuy, cocok untuk jalan pagi atau duduk santai.",
     "lat": -6.904,
     "lon": 107.6235,
     "region_code": "32.73.09",
@@ -768,6 +785,7 @@
   {
     "id": "taman-pustaka-bunga",
     "name": "Taman Pustaka Bunga",
+    "description": "Taman kota bertema bunga di Jalan Cilaki dengan berbagai jenis tanaman hias.",
     "lat": -6.9058,
     "lon": 107.6262,
     "region_code": "32.73.09",
@@ -809,6 +827,7 @@
   {
     "id": "taman-film",
     "name": "Taman Film",
+    "description": "Taman di bawah jembatan layang Pasupati dengan layar besar untuk nonton bareng. Ramai saat ada acara malam.",
     "lat": -6.8995,
     "lon": 107.6087,
     "region_code": "32.73.09",
@@ -850,6 +869,7 @@
   {
     "id": "monumen-perjuangan-jawa-barat",
     "name": "Monumen Perjuangan Rakyat Jawa Barat",
+    "description": "Monumen dan museum diorama perjuangan rakyat Jawa Barat di Jalan Dipatiukur, dikelilingi taman yang luas.",
     "lat": -6.8934,
     "lon": 107.6185,
     "region_code": "32.73.02",
@@ -894,6 +914,7 @@
   {
     "id": "hutan-kota-babakan-siliwangi",
     "name": "Hutan Kota Babakan Siliwangi",
+    "description": "Hutan kota di tengah Bandung dengan jalur jalan kayu di antara pepohonan tinggi. Sejuk untuk jalan santai.",
     "lat": -6.8848,
     "lon": 107.6086,
     "region_code": "32.73.02",
@@ -941,6 +962,7 @@
   {
     "id": "cihampelas-walk",
     "name": "Cihampelas Walk",
+    "description": "Pusat perbelanjaan semi-terbuka di Jalan Cihampelas dengan toko, tempat makan, dan area pejalan kaki.",
     "lat": -6.8938,
     "lon": 107.6046,
     "region_code": "32.73.02",
@@ -988,6 +1010,7 @@
   {
     "id": "teras-cihampelas",
     "name": "Teras Cihampelas",
+    "description": "Jalur pejalan kaki layang di atas Jalan Cihampelas yang menghubungkan area belanja di sekitarnya.",
     "lat": -6.8965,
     "lon": 107.6049,
     "region_code": "32.73.02",
@@ -1029,6 +1052,7 @@
   {
     "id": "paris-van-java",
     "name": "Paris Van Java",
+    "description": "Pusat perbelanjaan bergaya jalan Eropa di Jalan Sukajadi, dengan area terbuka dan banyak pilihan tempat makan.",
     "lat": -6.8891,
     "lon": 107.5961,
     "region_code": "32.73.07",
@@ -1076,6 +1100,7 @@
   {
     "id": "pasar-baru-trade-center",
     "name": "Pasar Baru Trade Center",
+    "description": "Pusat grosir di Jalan Otto Iskandardinata yang terkenal untuk belanja pakaian, kain, dan oleh-oleh.",
     "lat": -6.9178,
     "lon": 107.6036,
     "region_code": "32.73.05",
@@ -1123,6 +1148,7 @@
   {
     "id": "museum-sri-baduga",
     "name": "Museum Sri Baduga",
+    "description": "Museum negeri Jawa Barat di depan Taman Tegallega, berisi koleksi budaya, sejarah, dan etnografi Sunda.",
     "lat": -6.9375,
     "lon": 107.6034,
     "region_code": "32.73.10",
@@ -1167,6 +1193,7 @@
   {
     "id": "monumen-bandung-lautan-api",
     "name": "Monumen Bandung Lautan Api (Tegallega)",
+    "description": "Monumen di Taman Tegallega untuk mengenang peristiwa Bandung Lautan Api pada Maret 1946.",
     "lat": -6.9395,
     "lon": 107.606,
     "region_code": "32.73.11",
@@ -1208,6 +1235,7 @@
   {
     "id": "saung-angklung-udjo",
     "name": "Saung Angklung Udjo",
+    "description": "Sanggar seni Sunda dengan pertunjukan angklung harian. Penonton bisa ikut memainkan angklung bersama.",
     "lat": -6.8977,
     "lon": 107.6545,
     "region_code": "32.73.14",
@@ -1255,6 +1283,7 @@
   {
     "id": "kiara-artha-park",
     "name": "Kiara Artha Park",
+    "description": "Taman rekreasi di Jalan Banten dengan danau, air mancur menari, dan area bermain. Ramai saat sore dan malam.",
     "lat": -6.9133,
     "lon": 107.6413,
     "region_code": "32.73.12",
@@ -1296,6 +1325,7 @@
   {
     "id": "masjid-al-jabbar",
     "name": "Masjid Raya Al Jabbar",
+    "description": "Masjid raya Jawa Barat di Gedebage dengan arsitektur modern di tepi danau. Ada museum sejarah Islam di lantai bawah.",
     "lat": -6.9539,
     "lon": 107.6958,
     "region_code": "32.73.27",
@@ -1343,6 +1373,7 @@
   {
     "id": "museum-pendidikan-nasional",
     "name": "Museum Pendidikan Nasional UPI",
+    "description": "Museum di kampus UPI yang menampilkan sejarah pendidikan di Indonesia dari masa ke masa.",
     "lat": -6.8607,
     "lon": 107.5936,
     "region_code": "32.73.01",
@@ -1384,6 +1415,7 @@
   {
     "id": "tahura-djuanda",
     "name": "Taman Hutan Raya Ir. H. Djuanda",
+    "description": "Taman hutan raya di kawasan Dago Pakar dengan jalur hutan, Gua Jepang, Gua Belanda, dan air terjun. Siapkan alas kaki yang nyaman.",
     "lat": -6.8564,
     "lon": 107.631,
     "region_code": "32.04.06",
@@ -1431,6 +1463,7 @@
   {
     "id": "selasar-sunaryo",
     "name": "Selasar Sunaryo Art Space",
+    "description": "Ruang seni di perbukitan Dago Pakar yang rutin menggelar pameran seni rupa kontemporer.",
     "lat": -6.8557,
     "lon": 107.6247,
     "region_code": "32.04.06",
@@ -1469,6 +1502,7 @@
   {
     "id": "tebing-keraton",
     "name": "Tebing Keraton",
+    "description": "Tebing dengan pemandangan lembah hutan Tahura dari ketinggian. Paling ramai saat matahari terbit.",
     "lat": -6.8338,
     "lon": 107.6633,
     "region_code": "32.04.06",
@@ -1516,6 +1550,7 @@
   {
     "id": "kawah-putih",
     "name": "Kawah Putih",
+    "description": "Danau kawah berwarna putih kehijauan di Ciwidey. Udaranya dingin dan berbau belerang, jangan terlalu lama di tepi kawah.",
     "lat": -7.1662,
     "lon": 107.4021,
     "region_code": "32.04.40",
@@ -1563,6 +1598,7 @@
   {
     "id": "situ-patenggang",
     "name": "Situ Patenggang",
+    "description": "Danau di tengah kebun teh Rancabali dengan perahu menuju Pulau Asmara dan Batu Cinta.",
     "lat": -7.167,
     "lon": 107.358,
     "region_code": "32.04.40",
@@ -1610,6 +1646,7 @@
   {
     "id": "ranca-upas",
     "name": "Ranca Upas",
+    "description": "Bumi perkemahan di Ciwidey dengan penangkaran rusa dan padang rumput luas. Banyak dipakai untuk berkemah.",
     "lat": -7.1395,
     "lon": 107.393,
     "region_code": "32.04.40",
@@ -1657,6 +1694,7 @@
   {
     "id": "pemandian-cimanggu",
     "name": "Pemandian Air Panas Cimanggu",
+    "description": "Pemandian air panas alami di kawasan Ciwidey, enak untuk berendam setelah dari Kawah Putih.",
     "lat": -7.133,
     "lon": 107.4025,
     "region_code": "32.04.40",
@@ -1698,6 +1736,7 @@
   {
     "id": "situ-cileunca",
     "name": "Situ Cileunca",
+    "description": "Danau di Pangalengan yang dikelilingi kebun teh. Ada perahu keliling danau dan arung jeram di sungai sekitarnya.",
     "lat": -7.1983,
     "lon": 107.5448,
     "region_code": "32.04.15",
@@ -1745,6 +1784,7 @@
   {
     "id": "situ-cisanti",
     "name": "Situ Cisanti",
+    "description": "Danau kecil di kaki Gunung Wayang yang menjadi titik nol Sungai Citarum. Suasananya tenang dan sejuk.",
     "lat": -7.2081,
     "lon": 107.6566,
     "region_code": "32.04.31",
@@ -1792,6 +1832,7 @@
   {
     "id": "dago-dream-park",
     "name": "Dago Dream Park",
+    "description": "Taman rekreasi di Dago atas dengan wahana, spot foto, dan pemandangan perbukitan.",
     "lat": -6.835,
     "lon": 107.6142,
     "region_code": "32.17.01",
@@ -1833,6 +1874,7 @@
   {
     "id": "observatorium-bosscha",
     "name": "Observatorium Bosscha",
+    "description": "Observatorium astronomi tertua di Indonesia, dikelola ITB. Kunjungan umum terjadwal dan perlu mendaftar dulu.",
     "lat": -6.8248,
     "lon": 107.6159,
     "region_code": "32.17.01",
@@ -1862,6 +1904,7 @@
   {
     "id": "floating-market-lembang",
     "name": "Floating Market Lembang",
+    "description": "Tempat wisata di tepi danau dengan pasar apung, wahana air, dan taman bermain.",
     "lat": -6.8188,
     "lon": 107.6181,
     "region_code": "32.17.01",
@@ -1909,6 +1952,7 @@
   {
     "id": "farmhouse-lembang",
     "name": "Farmhouse Susu Lembang",
+    "description": "Taman bergaya pedesaan Eropa dengan rumah hobbit, kebun binatang mini, dan susu segar.",
     "lat": -6.8325,
     "lon": 107.6056,
     "region_code": "32.17.01",
@@ -1950,6 +1994,7 @@
   {
     "id": "de-ranch-lembang",
     "name": "De'Ranch Lembang",
+    "description": "Wisata bertema peternakan koboi dengan kegiatan berkuda dan wahana keluarga.",
     "lat": -6.8186,
     "lon": 107.6253,
     "region_code": "32.17.01",
@@ -1991,6 +2036,7 @@
   {
     "id": "lembang-park-zoo",
     "name": "Lembang Park & Zoo",
+    "description": "Kebun binatang dan taman rekreasi di Lembang dengan berbagai satwa dan area bermain.",
     "lat": -6.8158,
     "lon": 107.6302,
     "region_code": "32.17.01",
@@ -2032,6 +2078,7 @@
   {
     "id": "the-lodge-maribaya",
     "name": "The Lodge Maribaya",
+    "description": "Taman rekreasi di hutan pinus Maribaya dengan spot foto ketinggian, wahana, dan area berkemah.",
     "lat": -6.8114,
     "lon": 107.6548,
     "region_code": "32.17.01",
@@ -2073,6 +2120,7 @@
   {
     "id": "maribaya-hot-spring",
     "name": "Maribaya Natural Hot Spring Resort",
+    "description": "Kawasan wisata Maribaya dengan pemandian air panas alami dan Curug Omas.",
     "lat": -6.8301,
     "lon": 107.6575,
     "region_code": "32.17.01",
@@ -2120,6 +2168,7 @@
   {
     "id": "grafika-cikole",
     "name": "Grafika Cikole",
+    "description": "Kawasan wisata di hutan pinus Cikole dengan penginapan, kegiatan luar ruang, dan restoran.",
     "lat": -6.7905,
     "lon": 107.6495,
     "region_code": "32.17.01",
@@ -2161,6 +2210,7 @@
   {
     "id": "dusun-bambu",
     "name": "Dusun Bambu",
+    "description": "Taman rekreasi bertema desa Sunda di Cisarua dengan danau, taman bunga, dan pondok-pondok bambu.",
     "lat": -6.7895,
     "lon": 107.5777,
     "region_code": "32.17.03",
@@ -2208,6 +2258,7 @@
   {
     "id": "curug-cimahi",
     "name": "Curug Cimahi",
+    "description": "Air terjun setinggi puluhan meter di Cisarua yang dihiasi lampu warna-warni pada malam tertentu.",
     "lat": -6.7996,
     "lon": 107.5781,
     "region_code": "32.17.03",
@@ -2255,6 +2306,7 @@
   {
     "id": "wahoo-waterworld",
     "name": "Wahoo Waterworld",
+    "description": "Taman bermain air di Kota Baru Parahyangan dengan berbagai seluncuran dan kolam renang. Bawa baju ganti.",
     "lat": -6.858,
     "lon": 107.489,
     "region_code": "32.17.08",
@@ -2296,6 +2348,7 @@
   {
     "id": "situ-ciburuy",
     "name": "Situ Ciburuy",
+    "description": "Danau di Padalarang yang dikelilingi perbukitan, cocok untuk bersantai dan naik perahu.",
     "lat": -6.8433,
     "lon": 107.4497,
     "region_code": "32.17.08",
@@ -2343,6 +2396,7 @@
   {
     "id": "gua-pawon",
     "name": "Gua Pawon",
+    "description": "Gua kapur di kawasan Citatah tempat ditemukannya kerangka manusia prasejarah. Medannya menanjak, siapkan sepatu yang nyaman.",
     "lat": -6.8266,
     "lon": 107.4362,
     "region_code": "32.17.07",
@@ -2390,6 +2444,7 @@
   {
     "id": "kampung-adat-cireundeu",
     "name": "Kampung Adat Cireundeu",
+    "description": "Kampung adat di Cimahi yang menjaga tradisi makan rasi (nasi singkong). Hormati aturan adat saat berkunjung.",
     "lat": -6.9053,
     "lon": 107.5219,
     "region_code": "32.77.01",

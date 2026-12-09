@@ -176,6 +176,7 @@ def _check_hours(v):
 class PlaceIn(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9-]{3,60}$", examples=["kawah-putih"])
     name: str = Field(min_length=2, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=500, description="Deskripsi singkat 1-2 kalimat")
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     region_code: str = Field(pattern=r"^\d{2}\.\d{2}\.\d{2}$", description="Kode kecamatan Kemendagri",
@@ -198,6 +199,7 @@ class PlaceIn(BaseModel):
 
 class PlacePatch(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=500)
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lon: Optional[float] = Field(default=None, ge=-180, le=180)
     region_code: Optional[str] = Field(default=None, pattern=r"^\d{2}\.\d{2}\.\d{2}$")

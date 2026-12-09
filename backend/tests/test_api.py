@@ -238,7 +238,7 @@ def test_migration_adds_photo_column(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", str(path))
     db.init()
     cols = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(places)")}
-    assert "photo" in cols
+    assert "photo" in cols and "description" in cols
 
 
 def test_seed_valid_and_import_idempotent(c):
@@ -247,6 +247,20 @@ def test_seed_valid_and_import_idempotent(c):
     assert r["ditambah"] == 0 and r["dilewati"] == 55 and r["foto_diisi"] == 0
     assert c.get("/api/places/gedung-sate").json()["photo"]["license"]
     assert import_places.run(update=True)["ditimpa"] == 55
+
+
+def test_place_description(c):
+    from app import db, import_places
+    adm = login(c, "admin@jr.test", "adminpass123")
+    assert "Gua Jepang" in c.get("/api/places/tahura-djuanda").json()["description"]
+    assert all(p["description"] for p in c.get("/api/places?limit=100").json()["data"] if p["id"] != "tes-tempat")
+    j = c.patch("/api/places/taman-film", headers=adm, json={"description": "Taman di bawah Pasupati."}).json()
+    assert j["description"] == "Taman di bawah Pasupati."
+    assert c.patch("/api/places/taman-film", headers=adm, json={"description": "x" * 501}).status_code == 422
+    with db.conn() as cn:  # database lama: deskripsi kosong ikut diisi oleh import tanpa --update
+        cn.execute("UPDATE places SET description=NULL WHERE id='gedung-sate'")
+    assert import_places.run()["deskripsi_diisi"] == 1
+    assert c.get("/api/places/gedung-sate").json()["description"].startswith("Kantor Gubernur")
 
 
 def test_place_photo_is_cached(c, monkeypatch):
