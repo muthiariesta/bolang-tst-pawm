@@ -451,3 +451,60 @@ def test_migration_adds_meals_column(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", str(path))
     db.init()
     assert "meals" in {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(itineraries)")}
+
+
+def test_partner_template_and_promoted_place(c):
+    adm, h = login(c, "admin@jr.test", "adminpass123"), user(c, "biz@b.co")
+    body = {"title": "Jejak Sejarah Bandung Kota", "days": 1, "place_ids": ["gedung-sate", "museum-geologi"],
+            "partner_label": "Rekomendasi Disbudpar Jabar", "description": "Sehari keliling gedung bersejarah."}
+    assert c.post("/api/admin/templates", headers=h, json=body).status_code == 403
+    assert c.post("/api/admin/templates", headers=adm, json={**body, "place_ids": ["xx"]}).json()["error"] == "PLACE_NOT_FOUND"
+    t = c.post("/api/admin/templates", headers=adm, json=body).json()
+    assert t["featured"] and t["sponsored"] and t["title"] == body["title"] and t["source_itinerary_id"] is None
+    lst = c.get("/api/templates").json()["data"]
+    assert lst[0]["id"] == t["id"]  # unggulan di urutan pertama
+    j = c.patch(f"/api/admin/templates/{t['id']}", headers=adm, json={"partner_label": None, "featured": False}).json()
+    assert not j["sponsored"] and not j["featured"]
+    assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 204
+    assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 404
+    # tempat unggulan: paling atas di daftar & didahulukan sebagai pengganti saat hujan
+    j = c.patch("/api/places/trans-studio-bandung", headers=adm, json={"promoted": True, "promo_label": "Promosi"}).json()
+    assert j["promoted"] and j["promo_label"] == "Promosi"
+    assert c.get("/api/places?limit=100").json()["data"][0]["id"] == "trans-studio-bandung"
+    assert c.patch("/api/places/trans-studio-bandung", headers=h, json={"promoted": True}).status_code == 403
+    c.patch("/api/places/trans-studio-bandung", headers=adm, json={"promoted": False, "promo_label": None})
+
+
+def test_admin_stats(c, monkeypatch):
+    adm, h = login(c, "admin@jr.test", "adminpass123"), user(c, "trend@b.co")
+    c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-geologi"], "start_point": START,
+           "start_date": next_weekday(4), "days": 1, "travel_mode": "motor"})  # Jumat: Museum Geologi tutup
+    key = c.post("/api/admin/api-keys", headers=adm, json={"name": "mitra-tren"}).json()["api_key"]
+    c.get("/api/places?limit=1", headers={"X-API-Key": key})
+    c.get("/api/places?limit=1", headers={"X-API-Key": key})
+    assert c.get("/api/admin/stats", headers=h).status_code == 403
+    s = c.get("/api/admin/stats?days=7", headers=adm).json()
+    assert s["itineraries"]["total"] >= 1 and s["itineraries"]["by_travel_mode"].get("motor", 0) >= 1
+    assert any(p["place_id"] == "gedung-sate" for p in s["top_places"])
+    assert any(u["place_id"] == "museum-geologi" and u["reason"] == "CLOSED_ON_DAY" for u in s["often_unscheduled"])
+    assert {"name": "mitra-tren", "calls": 2, "last_day": config.today().isoformat()} in s["api_usage"]
+    assert s["range"]["days"] == 7 and "templates" in s and "users" in s
+
+
+def test_migration_adds_business_columns(tmp_path, monkeypatch):
+    import sqlite3
+    from app import config, db
+    path = tmp_path / "old3.db"
+    s = sqlite3.connect(path)
+    s.execute("CREATE TABLE templates(id TEXT PRIMARY KEY, source_itinerary_id TEXT UNIQUE, days INTEGER NOT NULL,"
+              " place_ids TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, partner_label TEXT, created_at TEXT NOT NULL)")
+    s.execute("CREATE TABLE places(id TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,"
+              " region_code TEXT NOT NULL, category TEXT NOT NULL, opening_hours TEXT, default_visit_min INTEGER NOT NULL,"
+              " outdoor INTEGER NOT NULL, verified INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, photo TEXT)")
+    s.commit(); s.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    db.init()
+    con = sqlite3.connect(path)
+    assert {"title", "description"} <= {r[1] for r in con.execute("PRAGMA table_info(templates)")}
+    assert {"promoted", "promo_label", "description"} <= {r[1] for r in con.execute("PRAGMA table_info(places)")}
+    assert con.execute("SELECT name FROM sqlite_master WHERE name='api_usage'").fetchone()

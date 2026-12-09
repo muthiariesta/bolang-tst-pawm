@@ -1372,6 +1372,195 @@
         }
       }
     },
+    "/api/admin/templates": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Buat template mitra (JWT admin)",
+        "description": "Template yang dibuat tim Bolang untuk mitra (pengelola wisata, dinas pariwisata). Dengan `featured`, template\ntampil paling atas di GET /templates; dengan `partner_label`, tampil berlabel mitra (`sponsored: true`).",
+        "operationId": "create_partner_template_api_admin_templates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/templates/{tid}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ubah template: unggulan, label mitra, judul (JWT admin)",
+        "operationId": "patch_template_api_admin_templates__tid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Hapus template (JWT admin)",
+        "operationId": "delete_template_api_admin_templates__tid__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Data tren wisata dan pemakaian API (JWT admin)",
+        "description": "Ringkasan anonim dari itinerary yang disusun pengguna: tempat paling sering direncanakan, tempat yang\nsering gagal masuk jadwal (tanda jam buka perlu dicek), hari mulai favorit, moda, peringatan hujan,\npemakaian API per mitra, dan tempat unggulan. Tidak memuat data pribadi.",
+        "operationId": "admin_stats_api_admin_stats_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "description": "Rentang ke belakang dari hari ini",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Rentang ke belakang dari hari ini"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/api-keys": {
       "get": {
         "tags": [
@@ -2121,6 +2310,33 @@
                 "type": "null"
               }
             ]
+          },
+          "promoted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted",
+            "description": "Tempat unggulan mitra: tampil paling atas dan didahulukan sebagai pengganti saat hujan"
+          },
+          "promo_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Label",
+            "examples": [
+              "Promosi"
+            ]
           }
         },
         "type": "object",
@@ -2220,6 +2436,134 @@
           "to"
         ],
         "title": "RouteIn"
+      },
+      "TemplateIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Title",
+            "examples": [
+              "Jejak Sejarah Bandung Kota"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Days"
+          },
+          "place_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Place Ids",
+            "examples": [
+              [
+                "gedung-sate",
+                "museum-geologi"
+              ]
+            ]
+          },
+          "featured": {
+            "type": "boolean",
+            "title": "Featured",
+            "default": true
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "examples": [
+              "Rekomendasi Disbudpar Jabar"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "days",
+          "place_ids"
+        ],
+        "title": "TemplateIn"
+      },
+      "TemplatePatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featured"
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "null = hapus label mitra"
+          }
+        },
+        "type": "object",
+        "title": "TemplatePatch"
       },
       "ValidationError": {
         "properties": {

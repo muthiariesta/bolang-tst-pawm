@@ -127,11 +127,13 @@ def schedule(seq, *, start, start_date: date, days, mode, day_start, max_hours, 
                     sp = s["place_snapshot"]
                     if not sp["outdoor"]:
                         continue
+                    # tempat unggulan (promoted) didahulukan di antara pengganti dalam radius yang sama
                     alts = sorted(
-                        ({"place_id": c["id"], "name": c["name"], "distance_km": round(_km(sp, c), 1)}
+                        ({"place_id": c["id"], "name": c["name"], "distance_km": round(_km(sp, c), 1),
+                          "promoted": bool(c.get("promoted"))}
                          for c in catalog.values()
                          if not c["outdoor"] and c["id"] not in planned_ids and _km(sp, c) <= ALT_RADIUS_KM),
-                        key=lambda a: a["distance_km"])[:3]
+                        key=lambda a: (not a["promoted"], a["distance_km"]))[:3]
                     warnings.append({"code": "RAIN_RISK", "place_id": sp["id"],
                                      "message": f"Peluang hujan {weather['precipitation_probability']}% di tempat ruang terbuka.",
                                      "alternatives": alts})

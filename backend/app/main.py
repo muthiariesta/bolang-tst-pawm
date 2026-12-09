@@ -3,7 +3,7 @@ import logging
 import sqlite3
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import date as Date, timedelta
 from typing import Dict, List, Literal, Optional
@@ -79,6 +79,8 @@ async def api_key_and_rate_limit(request: Request, call_next):
             if not row:
                 return err(401, "INVALID_API_KEY", "X-API-Key tidak dikenal atau sudah dicabut.")
             c.execute("UPDATE api_keys SET last_used_at=? WHERE id=?", (db.now(), row["id"]))
+            c.execute("INSERT INTO api_usage(key_id,day,calls) VALUES(?,?,1) "
+                      "ON CONFLICT(key_id,day) DO UPDATE SET calls=calls+1", (row["id"], config.today().isoformat()))
         bucket = f"key:{row['id']}"
         log.info("api_client=%s %s %s", row["name"], request.method, path)
     else:
@@ -208,6 +210,9 @@ class PlacePatch(BaseModel):
     default_visit_min: Optional[int] = Field(default=None, ge=5, le=720)
     outdoor: Optional[bool] = None
     photo: Optional[Photo] = None
+    promoted: Optional[bool] = Field(default=None, description="Tempat unggulan mitra: tampil paling atas dan "
+                                     "didahulukan sebagai pengganti saat hujan")
+    promo_label: Optional[str] = Field(default=None, max_length=40, examples=["Promosi"])
 
     @field_validator("opening_hours")
     @classmethod
@@ -228,7 +233,7 @@ def list_places(category: Optional[str] = None, region_code: Optional[str] = Non
     w = (" WHERE " + " AND ".join(where)) if where else ""
     with db.conn() as c:
         total = c.execute(f"SELECT COUNT(*) FROM places{w}", args).fetchone()[0]
-        rows = c.execute(f"SELECT * FROM places{w} ORDER BY name LIMIT ? OFFSET ?",
+        rows = c.execute(f"SELECT * FROM places{w} ORDER BY promoted DESC, name LIMIT ? OFFSET ?",
                          args + [limit, (page - 1) * limit]).fetchall()
     return {"data": [db.place_dict(x) for x in rows], "page": page, "total": total}
 
@@ -308,8 +313,8 @@ def patch_place(place_id: str, p: PlacePatch, _=Depends(security.admin_user)):
         for k, v in fields.items():
             if k in ("opening_hours", "photo"):
                 v = json.dumps(v) if v is not None else None
-            elif k == "outdoor":
-                v = int(v)
+            elif k in ("outdoor", "promoted"):
+                v = int(bool(v))
             c.execute(f"UPDATE places SET {k}=? WHERE id=?", (v, place_id))
         c.execute("UPDATE places SET updated_at=? WHERE id=?", (db.now(), place_id))
         return db.place_dict(c.execute("SELECT * FROM places WHERE id=?", (place_id,)).fetchone())
@@ -647,7 +652,8 @@ def share_itinerary(iid: str, user=Depends(security.current_user)):
             plan = json.loads(row["plan"])
             ids = [s["place_snapshot"]["id"] for d in plan["day_plans"] for s in d["stops"]
                    if not s["place_snapshot"].get("source")]  # stop kuliner Xplore tidak ikut ke template
-            c.execute("INSERT INTO templates VALUES(?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at)"
+                      " VALUES(?,?,?,?,?,?,?)",
                       (uuid.uuid4().hex[:12], iid, json.loads(row["params"])["days"], json.dumps(ids), 0, None, db.now()))
             existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
         return _template_out(existing, db.all_places(c))
@@ -658,7 +664,9 @@ def _template_out(t, catalog):
     ids = json.loads(t["place_ids"])
     return {"id": t["id"], "source_itinerary_id": t["source_itinerary_id"], "days": t["days"], "place_ids": ids,
             "places": [{"id": i, "name": catalog[i]["name"] if i in catalog else None} for i in ids],
-            "featured": bool(t["featured"]), "partner_label": t["partner_label"], "created_at": t["created_at"]}
+            "title": t["title"], "description": t["description"],
+            "featured": bool(t["featured"]), "partner_label": t["partner_label"],
+            "sponsored": t["partner_label"] is not None, "created_at": t["created_at"]}
 
 
 @r.get("/templates", tags=["templates"], summary="Template publik (tanpa data pribadi)")
@@ -666,11 +674,115 @@ def list_templates(place_id: Optional[str] = None, days: Optional[int] = Query(N
                    page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100)):
     with db.conn() as c:
         catalog = db.all_places(c)
-        rows = c.execute("SELECT * FROM templates ORDER BY created_at DESC").fetchall()
+        rows = c.execute("SELECT * FROM templates ORDER BY featured DESC, created_at DESC").fetchall()
     items = [t for t in rows
              if (place_id is None or place_id in json.loads(t["place_ids"])) and (days is None or t["days"] == days)]
     return {"data": [_template_out(t, catalog) for t in items[(page - 1) * limit: page * limit]],
             "page": page, "total": len(items)}
+
+
+# ================= admin: template mitra =================
+class TemplateIn(BaseModel):
+    title: str = Field(min_length=3, max_length=80, examples=["Jejak Sejarah Bandung Kota"])
+    description: Optional[str] = Field(default=None, max_length=300)
+    days: int = Field(ge=1, le=7)
+    place_ids: List[str] = Field(min_length=1, max_length=30, examples=[["gedung-sate", "museum-geologi"]])
+    featured: bool = True
+    partner_label: Optional[str] = Field(default=None, max_length=60, examples=["Rekomendasi Disbudpar Jabar"])
+
+
+class TemplatePatch(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=3, max_length=80)
+    description: Optional[str] = Field(default=None, max_length=300)
+    featured: Optional[bool] = None
+    partner_label: Optional[str] = Field(default=None, max_length=60, description="null = hapus label mitra")
+
+
+@r.post("/admin/templates", status_code=201, tags=["admin"], summary="Buat template mitra (JWT admin)")
+def create_partner_template(b: TemplateIn, _=Depends(security.admin_user)):
+    """Template yang dibuat tim Bolang untuk mitra (pengelola wisata, dinas pariwisata). Dengan `featured`, template
+    tampil paling atas di GET /templates; dengan `partner_label`, tampil berlabel mitra (`sponsored: true`)."""
+    with db.conn() as c:
+        catalog = db.all_places(c)
+        missing = [i for i in b.place_ids if i not in catalog]
+        if missing:
+            raise AppError(404, "PLACE_NOT_FOUND", f"Tempat tidak ada di katalog: {', '.join(missing)}")
+        tid = uuid.uuid4().hex[:12]
+        c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at,title,"
+                  "description) VALUES(?,?,?,?,?,?,?,?,?)",
+                  (tid, None, b.days, json.dumps(b.place_ids), int(b.featured), b.partner_label, db.now(), b.title,
+                   b.description))
+        return _template_out(c.execute("SELECT * FROM templates WHERE id=?", (tid,)).fetchone(), catalog)
+
+
+@r.patch("/admin/templates/{tid}", tags=["admin"], summary="Ubah template: unggulan, label mitra, judul (JWT admin)")
+def patch_template(tid: str, b: TemplatePatch, _=Depends(security.admin_user)):
+    fields = b.model_dump(exclude_unset=True)
+    if not fields:
+        raise AppError(422, "VALIDATION_ERROR", "Tidak ada field yang diubah.")
+    with db.conn() as c:
+        if not c.execute("SELECT 1 FROM templates WHERE id=?", (tid,)).fetchone():
+            raise AppError(404, "NOT_FOUND", "Template tidak ditemukan.")
+        for k, v in fields.items():
+            c.execute(f"UPDATE templates SET {k}=? WHERE id=?", (int(v) if k == "featured" else v, tid))
+        return _template_out(c.execute("SELECT * FROM templates WHERE id=?", (tid,)).fetchone(), db.all_places(c))
+
+
+@r.delete("/admin/templates/{tid}", status_code=204, tags=["admin"], summary="Hapus template (JWT admin)")
+def delete_template(tid: str, _=Depends(security.admin_user)):
+    with db.conn() as c:
+        if c.execute("DELETE FROM templates WHERE id=?", (tid,)).rowcount == 0:
+            raise AppError(404, "NOT_FOUND", "Template tidak ditemukan.")
+    return Response(status_code=204)
+
+
+# ================= admin: data tren =================
+@r.get("/admin/stats", tags=["admin"], summary="Data tren wisata dan pemakaian API (JWT admin)")
+def admin_stats(days: int = Query(30, ge=1, le=365, description="Rentang ke belakang dari hari ini"),
+                _=Depends(security.admin_user)):
+    """Ringkasan anonim dari itinerary yang disusun pengguna: tempat paling sering direncanakan, tempat yang
+    sering gagal masuk jadwal (tanda jam buka perlu dicek), hari mulai favorit, moda, peringatan hujan,
+    pemakaian API per mitra, dan tempat unggulan. Tidak memuat data pribadi."""
+    since = (config.today() - timedelta(days=days - 1)).isoformat()
+    with db.conn() as c:
+        catalog = db.all_places(c)
+        rows = c.execute("SELECT params,order_ids,plan,meals,created_at FROM itineraries WHERE created_at>=?",
+                         (since,)).fetchall()
+        users = c.execute("SELECT COUNT(*) FROM users WHERE role='user'").fetchone()[0]
+        new_users = c.execute("SELECT COUNT(*) FROM users WHERE role='user' AND created_at>=?", (since,)).fetchone()[0]
+        usage = c.execute("SELECT k.name, SUM(u.calls) calls, MAX(u.day) last_day FROM api_usage u "
+                          "JOIN api_keys k ON k.id=u.key_id WHERE u.day>=? GROUP BY k.id ORDER BY calls DESC",
+                          (since,)).fetchall()
+        tpl = c.execute("SELECT COUNT(*), SUM(featured), SUM(partner_label IS NOT NULL) FROM templates").fetchone()
+    per_day, planned, failed, modes, weekdays, meals = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
+    rain = 0
+    for x in rows:
+        params, plan = json.loads(x["params"]), json.loads(x["plan"])
+        per_day[x["created_at"][:10]] += 1
+        planned.update(json.loads(x["order_ids"]))
+        modes[params["travel_mode"]] += 1
+        weekdays[planner.WEEKDAYS[Date.fromisoformat(params["start_date"]).weekday()]] += 1
+        for u in plan["unscheduled"]:
+            if not u.get("source"):
+                failed[(u["place_id"], u["reason"])] += 1
+        rain += sum(1 for d in plan["day_plans"] for w in d["warnings"] if w["code"] == "RAIN_RISK")
+        meals.update(m["place"]["name"] for m in json.loads(x["meals"] or "[]"))
+    name = lambda pid: catalog[pid]["name"] if pid in catalog else pid  # noqa: E731
+    return {
+        "range": {"from": since, "to": config.today().isoformat(), "days": days},
+        "itineraries": {"total": len(rows), "per_day": [{"date": d, "count": n} for d, n in sorted(per_day.items())],
+                        "by_travel_mode": dict(modes), "by_start_weekday": dict(weekdays),
+                        "rain_warnings": rain},
+        "users": {"total": users, "new": new_users},
+        "top_places": [{"place_id": p, "name": name(p), "count": n} for p, n in planned.most_common(10)],
+        "often_unscheduled": [{"place_id": p, "name": name(p), "reason": r_, "count": n}
+                              for (p, r_), n in failed.most_common(10)],
+        "top_meals": [{"name": m, "count": n} for m, n in meals.most_common(5)],
+        "templates": {"total": tpl[0] or 0, "featured": tpl[1] or 0, "partner": tpl[2] or 0},
+        "promoted_places": [{"place_id": p["id"], "name": p["name"], "promo_label": p["promo_label"]}
+                            for p in catalog.values() if p["promoted"]],
+        "api_usage": [{"name": u["name"], "calls": u["calls"], "last_day": u["last_day"]} for u in usage],
+    }
 
 
 # ================= admin: API key =================

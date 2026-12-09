@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS places(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
   region_code TEXT NOT NULL, category TEXT NOT NULL, opening_hours TEXT,
   default_visit_min INTEGER NOT NULL, outdoor INTEGER NOT NULL,
-  verified INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, photo TEXT, description TEXT);
+  verified INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, photo TEXT, description TEXT,
+  promoted INTEGER NOT NULL DEFAULT 0, promo_label TEXT);
 CREATE TABLE IF NOT EXISTS itineraries(
   id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL,
   params TEXT NOT NULL, order_ids TEXT NOT NULL, locked_ids TEXT NOT NULL, plan TEXT NOT NULL,
@@ -24,11 +25,13 @@ CREATE TABLE IF NOT EXISTS itineraries(
 CREATE TABLE IF NOT EXISTS templates(
   id TEXT PRIMARY KEY, source_itinerary_id TEXT UNIQUE, days INTEGER NOT NULL,
   place_ids TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, partner_label TEXT,
-  created_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, title TEXT, description TEXT);
 CREATE TABLE IF NOT EXISTS api_keys(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prefix TEXT NOT NULL,
   key_hash TEXT UNIQUE NOT NULL, active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL, last_used_at TEXT);
+CREATE TABLE IF NOT EXISTS api_usage(
+  key_id INTEGER NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key_id, day));
 """
 
 
@@ -57,6 +60,13 @@ def init():
             c.execute("ALTER TABLE places ADD COLUMN photo TEXT")
         if "description" not in cols:  # migrasi database lama tanpa kolom deskripsi
             c.execute("ALTER TABLE places ADD COLUMN description TEXT")
+        if "promoted" not in cols:  # tempat unggulan (promosi mitra)
+            c.execute("ALTER TABLE places ADD COLUMN promoted INTEGER NOT NULL DEFAULT 0")
+            c.execute("ALTER TABLE places ADD COLUMN promo_label TEXT")
+        tcols = {r[1] for r in c.execute("PRAGMA table_info(templates)")}
+        if "title" not in tcols:  # template mitra punya judul dan deskripsi sendiri
+            c.execute("ALTER TABLE templates ADD COLUMN title TEXT")
+            c.execute("ALTER TABLE templates ADD COLUMN description TEXT")
         if "meals" not in {r[1] for r in c.execute("PRAGMA table_info(itineraries)")}:  # stop kuliner dari Xplore
             c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
@@ -84,6 +94,7 @@ def place_dict(r) -> dict:
     d["opening_hours"] = json.loads(d["opening_hours"]) if d["opening_hours"] else None
     d["outdoor"] = bool(d["outdoor"])
     d["verified"] = bool(d["verified"])
+    d["promoted"] = bool(d.get("promoted"))
     d["photo"] = json.loads(d["photo"]) if d.get("photo") else None
     return d
 
