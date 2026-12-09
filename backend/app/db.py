@@ -60,7 +60,7 @@ def init():
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
-        for email, pw, role, name in ((config.ADMIN_EMAIL, config.ADMIN_PASSWORD, "admin", "Admin Jelajah Rute"),
+        for email, pw, role, name in ((config.ADMIN_EMAIL, config.ADMIN_PASSWORD, "admin", "Admin Bolang"),
                                       (config.DEMO_EMAIL, config.DEMO_PASSWORD, "user", "Akun Demo")):
             if email and pw and not c.execute("SELECT 1 FROM users WHERE email=?", (email.lower(),)).fetchone():
                 c.execute("INSERT INTO users(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?)",

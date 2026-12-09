@@ -35,11 +35,11 @@ DESC = """Penyusun itinerary wisata N hari di Bandung Raya, dengan Katalog Tempa
 - Baca publik (katalog, cuaca, rute, template): tanpa auth, 60 permintaan/menit per IP.
 - Aksi pengguna (itinerary): `Authorization: Bearer <JWT>` dari `POST /api/auth/login`.
 - Admin (tambah tempat, kelola API key): JWT akun berperan `admin`.
-- Server ke server: header `X-API-Key: jr_...`, kuota 60/menit per key. Minta key ke tim Jelajah Rute.
+- Server ke server: header `X-API-Key: jr_...`, kuota 60/menit per key. Minta key ke tim Bolang.
 
 Galat: `{"error":"KODE","message":"..."}`. Daftar: `{"data":[...],"page":1,"total":N}`."""
 
-app = FastAPI(title="Bolang API · Jelajah Rute", version=config.VERSION, description=DESC, lifespan=lifespan,
+app = FastAPI(title="Bolang API", version=config.VERSION, description=DESC, lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
 _hits: dict = defaultdict(deque)
 

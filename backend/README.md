@@ -1,4 +1,4 @@
-# Bolang · Microservice Jelajah Rute (TST)
+# Bolang · Backend (TST)
 
 Microservice di balik aplikasi Bolang: Penyusun itinerary wisata N hari di Bandung Raya. Layanan ini memperhitungkan jarak, waktu tempuh, jam buka, dan cuaca, dengan Katalog Tempat milik sendiri.
 
@@ -80,7 +80,7 @@ Autentikasi dan otorisasi:
 - **Peran:** `user` bisa membuat dan mengelola itinerary sendiri. `admin` juga bisa menambah tempat dan mengelola API key.
 - **Kepemilikan data:** `GET`, `PATCH`, dan `share` itinerary memeriksa `owner_id`. Pengguna lain mendapat `403 FORBIDDEN`.
 - **X-API-Key** dibuat admin lewat `POST /api/admin/api-keys`. Nilainya hanya ditampilkan sekali, disimpan sebagai hash SHA-256, dan bisa dicabut. Setiap pemakaian dicatat di log (`api_client=<nama>`) dan `last_used_at`. Key tidak boleh dimasukkan ke APK.
-- Untuk meminta API key, hubungi tim Jelajah Rute (Muthia, 18224045) dengan menyebut nama layanan dan endpoint yang dipakai. Key dikirim lewat pesan pribadi.
+- Untuk meminta API key, hubungi tim Bolang (Muthia, 18224045) dengan menyebut nama layanan dan endpoint yang dipakai. Key dikirim lewat pesan pribadi.
 
 **Akun demo (peran user):** `demo@bolang.id` / `bolang2026`
 

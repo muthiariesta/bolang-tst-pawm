@@ -1,6 +1,6 @@
 # Bolang · Aplikasi Mobile (PWAM)
 
-Aplikasi mobile Bolang untuk microservice **Jelajah Rute** di ekosistem Jelajah Nusantara. Fungsinya menyusun itinerary wisata N hari di Bandung Raya dengan memperhitungkan jarak, waktu tempuh, jam buka, dan cuaca. Dibangun dengan React Native + Expo dan mengikuti struktur materi praktikum II3140 (KatalogKu, Modul 1–10).
+Aplikasi mobile Bolang, terhubung ke backend Bolang API di STB. Fungsinya menyusun itinerary wisata N hari di Bandung Raya dengan memperhitungkan jarak, waktu tempuh, jam buka, dan cuaca. Dibangun dengan React Native + Expo dan mengikuti struktur materi praktikum II3140 (KatalogKu, Modul 1–10).
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ Dokumen ini membahas aplikasi di folder `mobile/`. Gambaran proyek secara utuh a
 ```
  HP (Expo Go / APK)                         Server
 ┌───────────────────────────┐   HTTPS   ┌──────────────────────────────────────┐
-│ screens/  ←  components/  │──────────▶│ Jelajah Rute (STB, Cloudflare Tunnel)│
+│ screens/  ←  components/  │──────────▶│ Bolang API (STB, Cloudflare Tunnel)  │
 │     │          theme/     │           │ /places /itineraries /templates      │
 │ context/ (Auth, Plan)     │           │ /weather /route/estimate /auth       │
 │     │                     │   HTTPS   ├──────────────────────────────────────┤
@@ -136,7 +136,7 @@ Tone (pasangan latar + teks) mengikuti variabel alias di Figma: `category/*` (cu
 
 Base URL dibaca dari `.env` (`EXPO_PUBLIC_API_URL`). Setiap request punya batas waktu 12 detik dan bisa dibatalkan (tombol "Batalkan" di layar Menyusun memakai `AbortController`).
 
-**Microservice Jelajah Rute** (kontrak di README backend):
+**Bolang API** (kontrak di README backend):
 
 | Fungsi di `ApiService.js` | Method & path | Auth |
 |---|---|---|

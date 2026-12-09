@@ -7,7 +7,7 @@ const Api = require('../src/services/ApiService');
 
 const respond = (data, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
 
-describe('ApiService (Jelajah Rute)', () => {
+describe('ApiService (Bolang API)', () => {
   beforeEach(() => {
     global.fetch = jest.fn();
   });

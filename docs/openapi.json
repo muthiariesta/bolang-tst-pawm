@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Bolang API · Jelajah Rute",
-    "description": "Penyusun itinerary wisata N hari di Bandung Raya, dengan Katalog Tempat sendiri.\n\n**Akses**\n- Baca publik (katalog, cuaca, rute, template): tanpa auth, 60 permintaan/menit per IP.\n- Aksi pengguna (itinerary): `Authorization: Bearer <JWT>` dari `POST /api/auth/login`.\n- Admin (tambah tempat, kelola API key): JWT akun berperan `admin`.\n- Server ke server: header `X-API-Key: jr_...`, kuota 60/menit per key. Minta key ke tim Jelajah Rute.\n\nGalat: `{\"error\":\"KODE\",\"message\":\"...\"}`. Daftar: `{\"data\":[...],\"page\":1,\"total\":N}`.",
-    "version": "1.1.0"
+    "title": "Bolang API",
+    "description": "Penyusun itinerary wisata N hari di Bandung Raya, dengan Katalog Tempat sendiri.\n\n**Akses**\n- Baca publik (katalog, cuaca, rute, template): tanpa auth, 60 permintaan/menit per IP.\n- Aksi pengguna (itinerary): `Authorization: Bearer <JWT>` dari `POST /api/auth/login`.\n- Admin (tambah tempat, kelola API key): JWT akun berperan `admin`.\n- Server ke server: header `X-API-Key: jr_...`, kuota 60/menit per key. Minta key ke tim Bolang.\n\nGalat: `{\"error\":\"KODE\",\"message\":\"...\"}`. Daftar: `{\"data\":[...],\"page\":1,\"total\":N}`.",
+    "version": "1.2.0"
   },
   "paths": {
     "/api/health": {
@@ -364,6 +364,293 @@
         }
       }
     },
+    "/api/places/{place_id}/photo": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Foto tempat (disimpan di server)",
+        "description": "Foto tempat yang diunduh server dari `photo.url` lalu disimpan. Aplikasi mobile memakai ini karena\nWikimedia menolak unduhan langsung dari aplikasi (403). Kredit dan lisensi tetap di field `photo`.",
+        "operationId": "get_place_photo_api_places__place_id__photo_get",
+        "parameters": [
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Place Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context/events": {
+      "get": {
+        "tags": [
+          "integrasi"
+        ],
+        "summary": "Acara budaya (dari Kisah & Kalender Budaya)",
+        "description": "Acara budaya dari layanan Kisah & Kalender Budaya. `place_id` diisi kalau lokasi acara berada\ndalam 1 km dari tempat di Katalog Tempat Bolang.",
+        "operationId": "context_events_api_context_events_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, bawaan hari ini",
+              "title": "From"
+            },
+            "description": "YYYY-MM-DD, bawaan hari ini"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, bawaan 3 hari dari hari ini",
+              "title": "To"
+            },
+            "description": "YYYY-MM-DD, bawaan 3 hari dari hari ini"
+          },
+          {
+            "name": "region_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{2}(\\.\\d{2}){0,2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Awalan kode wilayah",
+              "title": "Region Code"
+            },
+            "description": "Awalan kode wilayah"
+          },
+          {
+            "name": "place_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Acara di dekat tempat ini didahulukan",
+              "title": "Place Id"
+            },
+            "description": "Acara di dekat tempat ini didahulukan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context/stories": {
+      "get": {
+        "tags": [
+          "integrasi"
+        ],
+        "summary": "Kisah & legenda (dari Kisah & Kalender Budaya)",
+        "operationId": "context_stories_api_context_stories_get",
+        "parameters": [
+          {
+            "name": "region_codes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Awalan kode wilayah, boleh lebih dari satu",
+              "default": [],
+              "title": "Region Codes"
+            },
+            "description": "Awalan kode wilayah, boleh lebih dari satu"
+          },
+          {
+            "name": "place_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ikut sertakan kisah yang lokasinya dekat tempat ini",
+              "title": "Place Id"
+            },
+            "description": "Ikut sertakan kisah yang lokasinya dekat tempat ini"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context/food": {
+      "get": {
+        "tags": [
+          "integrasi"
+        ],
+        "summary": "Kuliner di sekitar titik (dari Bandung Xplore)",
+        "operationId": "context_food_api_context_food_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20000,
+              "minimum": 200,
+              "default": 3000,
+              "title": "Radius M"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 5,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/weather": {
       "get": {
         "tags": [
@@ -691,6 +978,264 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "itineraries"
+        ],
+        "summary": "Hapus itinerary (JWT pemilik)",
+        "description": "Template yang pernah dibagikan dari itinerary ini tetap ada, karena isinya sudah tanpa data pribadi.",
+        "operationId": "delete_itinerary_api_itineraries__iid__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/{iid}/places": {
+      "post": {
+        "tags": [
+          "itineraries"
+        ],
+        "summary": "Tambah tempat dari katalog ke itinerary (JWT pemilik)",
+        "operationId": "add_place_to_itinerary_api_itineraries__iid__places_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPlaceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/{iid}/places/{place_id}": {
+      "delete": {
+        "tags": [
+          "itineraries"
+        ],
+        "summary": "Hapus tempat dari itinerary (JWT pemilik)",
+        "operationId": "remove_place_from_itinerary_api_itineraries__iid__places__place_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          },
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Place Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/{iid}/meals": {
+      "post": {
+        "tags": [
+          "itineraries"
+        ],
+        "summary": "Tambah tempat makan dari Bandung Xplore ke itinerary (JWT pemilik)",
+        "description": "Data tempat makan diambil dari Bandung Xplore lalu disimpan sebagai salinan, jadi itinerary tetap bisa\ndibuka walaupun layanan Xplore sedang mati. Stopnya ditandai `source: bandung-xplore`.",
+        "operationId": "add_meal_api_itineraries__iid__meals_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMealIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/itineraries/{iid}/meals/{meal_id}": {
+      "delete": {
+        "tags": [
+          "itineraries"
+        ],
+        "summary": "Hapus tempat makan dari itinerary (JWT pemilik)",
+        "operationId": "remove_meal_api_itineraries__iid__meals__meal_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          },
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/itineraries/{iid}/share": {
@@ -940,6 +1485,91 @@
   },
   "components": {
     "schemas": {
+      "AddMealIn": {
+        "properties": {
+          "xplore_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Xplore Id",
+            "description": "ID tempat makan di Bandung Xplore (dari /context/food)",
+            "examples": [
+              21
+            ]
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Hari makan. Kosong = hari tempat after_place_id, atau hari pertama"
+          },
+          "after_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Place Id",
+            "description": "Makan setelah tempat ini. Kosong = di akhir hari"
+          },
+          "visit_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 15.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Min",
+            "description": "Lama makan (menit). Kosong = dari Xplore, atau 60"
+          }
+        },
+        "type": "object",
+        "required": [
+          "xplore_id"
+        ],
+        "title": "AddMealIn"
+      },
+      "AddPlaceIn": {
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "title": "Place Id",
+            "examples": [
+              "curug-dago"
+            ]
+          },
+          "after_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Place Id",
+            "description": "Taruh setelah tempat ini. Kosong = di akhir"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_id"
+        ],
+        "title": "AddPlaceIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {

@@ -39,7 +39,7 @@ export const DAY_LABELS = {
 
 export const APP_INFO = {
   name: 'Bolang',
-  service: 'Jelajah Rute',
+  service: 'Bolang API',
   version: '1.0.0',
   team: [
     { name: 'Muthia Ariesta Anggraeni', nim: '18224045', role: 'Backend & Bisnis (TST)' },

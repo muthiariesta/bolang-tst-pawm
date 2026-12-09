@@ -80,7 +80,7 @@ export default function DetailTempatScreen({ navigation, route }) {
     () => (regionPrefix ? getEvents(regionPrefix, todayIso, addDays(todayIso, EVENT_RANGE_DAYS), placeId) : Promise.resolve([])),
     [regionPrefix, placeId, todayIso],
   );
-  const stories = useApi(() => (regionPrefix ? getStories([regionPrefix]) : Promise.resolve([])), [regionPrefix]);
+  const stories = useApi(() => (regionPrefix ? getStories([regionPrefix], placeId) : Promise.resolve([])), [regionPrefix, placeId]);
   const forecast = useApi(() => (hasCoord ? getForecast(place.lat, place.lon, todayIso, addDays(todayIso, FORECAST_DAYS - 1)) : Promise.resolve([])), [hasCoord, place?.lat, place?.lon, todayIso]);
   const food = useApi(() => (hasCoord ? getNearbyFood(place.lat, place.lon) : Promise.resolve([])), [hasCoord, place?.lat, place?.lon]);
 

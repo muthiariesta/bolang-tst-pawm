@@ -1,5 +1,5 @@
 // Semua panggilan server lewat file ini. Tidak ada URL API di file screen.
-//   EXPO_PUBLIC_API_URL          → microservice Jelajah Rute (STB), mis. https://bertigasamatitut.stei.fun/api
+//   EXPO_PUBLIC_API_URL          → Bolang API (STB), mis. https://bertigasamatitut.stei.fun/api
 //   EXPO_PUBLIC_ORCHESTRATOR_URL → layanan integrasi Orkestrasi Rencana (kisah, acara, kuliner)
 //   EXPO_PUBLIC_USE_DUMMY=true   → pakai data dummy (src/services/mockApi.js), tanpa server
 import { ApiError, friendlyMessage } from './errors';
@@ -60,7 +60,7 @@ async function request(path, options = {}) {
     data = null;
   }
   if (!res.ok) {
-    // Jelajah Rute: { error, message }. Kisah & Kalender Budaya: { detail }.
+    // Bolang API: { error, message }. Kisah & Kalender Budaya: { detail }.
     // 502/503/504/530 tanpa kode galat backend = server/tunnel mati (halaman Cloudflare).
     const serverDown = [502, 503, 504, 530].includes(res.status) && typeof data?.error !== 'string';
     const code = serverDown ? 'SERVER_DOWN' : data?.error || null;
@@ -177,9 +177,10 @@ export function estimateRoute(from, to, mode = 'driving') {
 // agar satu layanan yang mati hanya menyembunyikan bagiannya sendiri.
 const listOf = (data) => (Array.isArray(data) ? data : data?.data ?? data?.items ?? []);
 
-export async function getStories(regionCodes = []) {
+// placeId opsional: kisah yang lokasinya dekat tempat itu ikut ditampilkan walaupun kode wilayahnya beda.
+export async function getStories(regionCodes = [], placeId) {
   if (USE_DUMMY) return mock.getStories(regionCodes);
-  return listOf(await orchestrator('/context/stories', { query: { region_codes: regionCodes } }));
+  return listOf(await orchestrator('/context/stories', { query: { region_codes: regionCodes, place_id: placeId } }));
 }
 
 // regionCode kosong = seluruh Bandung Raya; placeId opsional untuk acara di satu tempat.

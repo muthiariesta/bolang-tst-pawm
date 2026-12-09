@@ -1,4 +1,4 @@
-// Data contoh dengan struktur SAMA seperti respons API Jelajah Rute (lihat README backend).
+// Data contoh dengan struktur SAMA seperti respons Bolang API (lihat README backend).
 // Dipakai saat EXPO_PUBLIC_USE_DUMMY=true dan di unit test.
 import { buildOpeningHours } from '../utils/openingHours';
 import { addDays, toISODate } from '../utils/format';
