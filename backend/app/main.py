@@ -11,7 +11,7 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -273,8 +273,10 @@ def context_events(
 
 
 @r.get("/context/stories", tags=["integrasi"], summary="Kisah & legenda (dari Kisah & Kalender Budaya)")
-def context_stories(region_codes: List[str] = Query(default=[], description="Awalan kode wilayah, boleh lebih dari satu")):
-    return {"data": integrations.stories(region_codes), "source": "kisah-kalender-budaya"}
+def context_stories(region_codes: List[str] = Query(default=[], description="Awalan kode wilayah, boleh lebih dari satu"),
+                    place_id: Optional[str] = Query(None, description="Ikut sertakan kisah yang lokasinya dekat tempat ini")):
+    codes = [x.strip() for v in region_codes for x in v.split(",") if x.strip()]  # terima ?a&a maupun ?a=1,2
+    return {"data": integrations.stories(codes, place_id), "source": "kisah-kalender-budaya"}
 
 
 @r.get("/context/food", tags=["integrasi"], summary="Kuliner di sekitar titik (dari Bandung Xplore)")
@@ -374,6 +376,21 @@ class ItineraryPatch(BaseModel):
     status: Optional[Literal["draft", "selesai"]] = None
 
 
+class AddPlaceIn(BaseModel):
+    place_id: str = Field(examples=["curug-dago"])
+    after_place_id: Optional[str] = Field(default=None, description="Taruh setelah tempat ini. Kosong = di akhir")
+
+
+class AddMealIn(BaseModel):
+    xplore_id: int = Field(ge=1, description="ID tempat makan di Bandung Xplore (dari /context/food)", examples=[21])
+    date: Optional[Date] = Field(default=None, description="Hari makan. Kosong = hari tempat after_place_id, atau hari pertama")
+    after_place_id: Optional[str] = Field(default=None, description="Makan setelah tempat ini. Kosong = di akhir hari")
+    visit_min: Optional[int] = Field(default=None, ge=15, le=240, description="Lama makan (menit). Kosong = dari Xplore, atau 60")
+
+
+MAX_MEALS = 10
+
+
 def _weather_or_none(lat, lon, d):
     if not weather_window(Date.fromisoformat(d)):
         return None
@@ -383,8 +400,13 @@ def _weather_or_none(lat, lon, d):
         return None
 
 
-def _compute(params: dict, seq_ids: list, locked: list, catalog: dict, use_nn: bool):
-    places = [catalog[i] for i in seq_ids]
+def _meal_inputs(meals: list) -> list:
+    return [{"date": m["date"], "after_place_id": m.get("after_place_id"), "visit_min": m["visit_min"],
+             "place": {**m["place"], "meal_id": m["id"]}} for m in meals]
+
+
+def _compute(params: dict, seq_ids: list, locked: list, catalog: dict, use_nn: bool, meals=()):
+    places = [catalog[i] for i in seq_ids if i in catalog]
     start = params["start_point"]
     if use_nn:
         locked_pos = {pid: seq_ids.index(pid) for pid in locked}
@@ -393,7 +415,7 @@ def _compute(params: dict, seq_ids: list, locked: list, catalog: dict, use_nn: b
         places, start=start, start_date=Date.fromisoformat(params["start_date"]), days=params["days"],
         mode=params["travel_mode"], day_start=params["day_start"], max_hours=params["max_hours"],
         visit_min=params["visit_min"], locked=set(locked), catalog=catalog,
-        route_fn=services.route, weather_fn=_weather_or_none, captured_at=db.now())
+        route_fn=services.route, weather_fn=_weather_or_none, captured_at=db.now(), meals=_meal_inputs(meals))
     return [p["id"] for p in places], {"day_plans": day_plans, "unscheduled": unscheduled}
 
 
@@ -402,6 +424,9 @@ def _out(row, catalog):
     return {"id": row["id"], "owner_id": row["owner_id"], "status": row["status"], **json.loads(row["params"]),
             "order": json.loads(row["order_ids"]), "locked": json.loads(row["locked_ids"]),
             "needs_refresh": planner.needs_refresh(plan, catalog), **plan,
+            "meals": [{k: m[k] for k in ("id", "xplore_id", "date", "after_place_id", "visit_min")}
+                      | {"name": m["place"]["name"], "food_type": m["place"].get("food_type"), "source": "bandung-xplore"}
+                      for m in json.loads(row["meals"] or "[]")],
             "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
 
@@ -429,7 +454,8 @@ def create_itinerary(b: ItineraryIn, user=Depends(security.current_user)):
                   "visit_min": b.visit_min}
         order, plan = _compute(params, b.place_ids, [], catalog, use_nn=True)
         iid, ts = uuid.uuid4().hex[:12], db.now()
-        c.execute("INSERT INTO itineraries VALUES(?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO itineraries(id,owner_id,status,params,order_ids,locked_ids,plan,created_at,updated_at)"
+                  " VALUES(?,?,?,?,?,?,?,?,?)",
                   (iid, user["id"], "draft", json.dumps(params), json.dumps(order), "[]", json.dumps(plan), ts, ts))
         return _out(c.execute("SELECT * FROM itineraries WHERE id=?", (iid,)).fetchone(), catalog)
 
@@ -474,11 +500,116 @@ def patch_itinerary(iid: str, b: ItineraryPatch, user=Depends(security.current_u
             recompute = True
         if recompute:
             # urutan manual dihormati apa adanya; tanpa order baru, stop tak terkunci diurutkan ulang
-            order, plan = _compute(params, order, locked, catalog, use_nn=b.order is None)
+            order, plan = _compute(params, order, locked, catalog, use_nn=b.order is None,
+                                   meals=json.loads(row["meals"] or "[]"))
         status = b.status or row["status"]
         c.execute("UPDATE itineraries SET status=?,params=?,order_ids=?,locked_ids=?,plan=?,updated_at=? WHERE id=?",
                   (status, json.dumps(params), json.dumps(order), json.dumps(locked), json.dumps(plan), db.now(), iid))
         return _out(c.execute("SELECT * FROM itineraries WHERE id=?", (iid,)).fetchone(), catalog)
+
+
+def _save_recomputed(c, row, iid, catalog, *, order=None, locked=None, params=None, meals=None):
+    """Simpan perubahan isi itinerary lalu hitung ulang jadwalnya dengan urutan yang ada (tanpa diacak ulang)."""
+    params = params if params is not None else json.loads(row["params"])
+    order = order if order is not None else json.loads(row["order_ids"])
+    locked = locked if locked is not None else json.loads(row["locked_ids"])
+    meals = meals if meals is not None else json.loads(row["meals"] or "[]")
+    order, plan = _compute(params, order, locked, catalog, use_nn=False, meals=meals)
+    c.execute("UPDATE itineraries SET params=?,order_ids=?,locked_ids=?,plan=?,meals=?,updated_at=? WHERE id=?",
+              (json.dumps(params), json.dumps(order), json.dumps(locked), json.dumps(plan), json.dumps(meals),
+               db.now(), iid))
+    return _out(c.execute("SELECT * FROM itineraries WHERE id=?", (iid,)).fetchone(), catalog)
+
+
+@r.delete("/itineraries/{iid}", status_code=204, tags=["itineraries"], summary="Hapus itinerary (JWT pemilik)")
+def delete_itinerary(iid: str, user=Depends(security.current_user)):
+    """Template yang pernah dibagikan dari itinerary ini tetap ada, karena isinya sudah tanpa data pribadi."""
+    with db.conn() as c:
+        _load_owned(c, iid, user)
+        c.execute("UPDATE templates SET source_itinerary_id=NULL WHERE source_itinerary_id=?", (iid,))
+        c.execute("DELETE FROM itineraries WHERE id=?", (iid,))
+    return Response(status_code=204)
+
+
+@r.post("/itineraries/{iid}/places", tags=["itineraries"], summary="Tambah tempat dari katalog ke itinerary (JWT pemilik)")
+def add_place_to_itinerary(iid: str, b: AddPlaceIn, user=Depends(security.current_user)):
+    with db.conn() as c:
+        row = _load_owned(c, iid, user)
+        catalog = db.all_places(c)
+        order = json.loads(row["order_ids"])
+        if b.place_id not in catalog:
+            raise AppError(404, "PLACE_NOT_FOUND", f"Tempat tidak ada di katalog: {b.place_id}")
+        if b.place_id in order:
+            raise AppError(400, "ALREADY_IN_ITINERARY", "Tempat ini sudah ada di itinerary.")
+        if len(order) >= 30:
+            raise AppError(400, "TOO_MANY_PLACES", "Itinerary maksimal berisi 30 tempat.")
+        if b.after_place_id and b.after_place_id not in order:
+            raise AppError(422, "VALIDATION_ERROR", "after_place_id harus tempat yang ada di itinerary ini.")
+        i = order.index(b.after_place_id) + 1 if b.after_place_id else len(order)
+        return _save_recomputed(c, row, iid, catalog, order=order[:i] + [b.place_id] + order[i:])
+
+
+@r.delete("/itineraries/{iid}/places/{place_id}", tags=["itineraries"],
+          summary="Hapus tempat dari itinerary (JWT pemilik)")
+def remove_place_from_itinerary(iid: str, place_id: str, user=Depends(security.current_user)):
+    with db.conn() as c:
+        row = _load_owned(c, iid, user)
+        order, locked = json.loads(row["order_ids"]), json.loads(row["locked_ids"])
+        if place_id not in order:
+            raise AppError(404, "NOT_FOUND", "Tempat ini tidak ada di itinerary.")
+        if len(order) == 1:
+            raise AppError(400, "LAST_PLACE", "Itinerary harus berisi minimal satu tempat. "
+                                              "Hapus itinerary-nya kalau sudah tidak dipakai.")
+        params = json.loads(row["params"])
+        params["visit_min"].pop(place_id, None)
+        meals = json.loads(row["meals"] or "[]")
+        for m in meals:  # makan yang ditaruh setelah tempat ini pindah ke akhir hari
+            if m.get("after_place_id") == place_id:
+                m["after_place_id"] = None
+        return _save_recomputed(c, row, iid, db.all_places(c), order=[x for x in order if x != place_id],
+                                locked=[x for x in locked if x != place_id], params=params, meals=meals)
+
+
+@r.post("/itineraries/{iid}/meals", tags=["itineraries"],
+        summary="Tambah tempat makan dari Bandung Xplore ke itinerary (JWT pemilik)")
+def add_meal(iid: str, b: AddMealIn, user=Depends(security.current_user)):
+    """Data tempat makan diambil dari Bandung Xplore lalu disimpan sebagai salinan, jadi itinerary tetap bisa
+    dibuka walaupun layanan Xplore sedang mati. Stopnya ditandai `source: bandung-xplore`."""
+    with db.conn() as c:
+        row = _load_owned(c, iid, user)
+        params, order = json.loads(row["params"]), json.loads(row["order_ids"])
+        plan, meals = json.loads(row["plan"]), json.loads(row["meals"] or "[]")
+        if len(meals) >= MAX_MEALS:
+            raise AppError(400, "TOO_MANY_MEALS", f"Maksimal {MAX_MEALS} tempat makan per itinerary.")
+        if b.after_place_id and b.after_place_id not in order:
+            raise AppError(422, "VALIDATION_ERROR", "after_place_id harus tempat yang ada di itinerary ini.")
+        first = Date.fromisoformat(params["start_date"])
+        dates = [(first + timedelta(days=i)).isoformat() for i in range(params["days"])]
+        if b.date:
+            day = b.date.isoformat()
+        else:
+            day = next((d["date"] for d in plan["day_plans"]
+                        if any(s["place_snapshot"]["id"] == b.after_place_id for s in d["stops"])), dates[0])
+        if day not in dates:
+            raise AppError(422, "DATE_OUT_OF_RANGE", "Tanggal makan harus di dalam tanggal itinerary ini.")
+        if any(m["xplore_id"] == b.xplore_id and m["date"] == day for m in meals):
+            raise AppError(400, "ALREADY_IN_ITINERARY", "Tempat makan ini sudah ada di hari yang sama.")
+        place = integrations.xplore_place(b.xplore_id)
+        meals.append({"id": "m_" + uuid.uuid4().hex[:8], "xplore_id": place["xplore_id"], "date": day,
+                      "after_place_id": b.after_place_id, "visit_min": b.visit_min or place["default_visit_min"],
+                      "place": place})
+        return _save_recomputed(c, row, iid, db.all_places(c), meals=meals)
+
+
+@r.delete("/itineraries/{iid}/meals/{meal_id}", tags=["itineraries"],
+          summary="Hapus tempat makan dari itinerary (JWT pemilik)")
+def remove_meal(iid: str, meal_id: str, user=Depends(security.current_user)):
+    with db.conn() as c:
+        row = _load_owned(c, iid, user)
+        meals = json.loads(row["meals"] or "[]")
+        if not any(m["id"] == meal_id for m in meals):
+            raise AppError(404, "NOT_FOUND", "Tempat makan ini tidak ada di itinerary.")
+        return _save_recomputed(c, row, iid, db.all_places(c), meals=[m for m in meals if m["id"] != meal_id])
 
 
 @r.post("/itineraries/{iid}/share", status_code=201, tags=["templates"],
@@ -491,7 +622,8 @@ def share_itinerary(iid: str, user=Depends(security.current_user)):
         existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
         if not existing:
             plan = json.loads(row["plan"])
-            ids = [s["place_snapshot"]["id"] for d in plan["day_plans"] for s in d["stops"]]
+            ids = [s["place_snapshot"]["id"] for d in plan["day_plans"] for s in d["stops"]
+                   if not s["place_snapshot"].get("source")]  # stop kuliner Xplore tidak ikut ke template
             c.execute("INSERT INTO templates VALUES(?,?,?,?,?,?,?)",
                       (uuid.uuid4().hex[:12], iid, json.loads(row["params"])["days"], json.dumps(ids), 0, None, db.now()))
             existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()

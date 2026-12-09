@@ -40,8 +40,12 @@ def _get(service: str, base: str, key: str, path: str, params: dict):
     try:
         r = httpx.get(base.rstrip("/") + path, params={k: v for k, v in params.items() if v is not None},
                       headers=headers, timeout=TIMEOUT, follow_redirects=True)
+        if getattr(r, "status_code", 200) == 404:  # data memang tidak ada: bukan tanda layanannya mati
+            raise AppError(404, "NOT_FOUND", f"Data tidak ditemukan di layanan {service}.")
         r.raise_for_status()
         data = r.json()
+    except AppError:
+        raise
     except Exception as e:  # noqa: BLE001
         log.warning("%s %s gagal: %s", service, path, e)
         _down_until[service] = time.time() + COOLDOWN
@@ -74,14 +78,17 @@ def _latlon(x):
         return None, None
 
 
-def _nearest_place(lat, lon, max_km=1.0):
-    """ID tempat Bolang terdekat dari sebuah titik (maks 1 km), supaya acara bisa ditampilkan di Detail Tempat."""
+NEAR_KM = 1.5
+
+
+def _places_near(lat, lon, max_km=NEAR_KM):
+    """ID tempat Bolang dalam radius max_km dari sebuah titik, urut dari yang terdekat. Dipakai supaya acara
+    tampil di Detail Tempat walaupun kode wilayahnya beda (mis. Tahura tercatat di Kota Bandung oleh mereka)."""
     if lat is None:
-        return None
+        return []
     with db.conn() as c:
         rows = c.execute("SELECT id, lat, lon FROM places").fetchall()
-    best = min(((_km(lat, lon, r[1], r[2]), r[0]) for r in rows), default=None)
-    return best[1] if best and best[0] <= max_km else None
+    return [pid for d, pid in sorted((_km(lat, lon, r[1], r[2]), r[0]) for r in rows) if d <= max_km]
 
 
 def _starts_with_any(code, prefixes):
@@ -89,18 +96,34 @@ def _starts_with_any(code, prefixes):
 
 
 # ---------------------------------------------------------------- Kisah & Kalender Budaya
-def stories(region_codes):
+def _place(place_id):
+    if not place_id:
+        return None
+    with db.conn() as c:
+        return c.execute("SELECT id, lat, lon, region_code FROM places WHERE id=?", (place_id,)).fetchone()
+
+
+def stories(region_codes, place_id=None):
+    """Kisah per wilayah. Dengan place_id, kisah yang lokasinya dekat tempat itu ikut dan ditaruh paling atas,
+    lalu kisah sekecamatan, baru kisah lain di kabupaten/kota yang sama (urut popularitas)."""
     data = _get("Kisah & Kalender Budaya", config.KISAH_API_URL, config.KISAH_API_KEY, "/stories",
-                {"sort": "popular", "limit": 50})
+                {"sort": "popular", "limit": 100})
+    place = _place(place_id)
     out = []
-    for s in _items(data):
-        if not _starts_with_any(s.get("region_code"), region_codes):
-            continue
+    for i, s in enumerate(_items(data)):
         lat, lon = _latlon(s)
-        out.append({"id": s.get("id"), "region_code": s.get("region_code"), "title": s.get("title") or s.get("name"),
-                    "summary": s.get("summary") or "", "type": s.get("type"), "lat": lat, "lon": lon,
-                    "source": "kisah-kalender-budaya"})
-    return out
+        dist = _km(place[1], place[2], lat, lon) if place and lat is not None else None
+        near_place = dist is not None and dist <= NEAR_KM
+        if not near_place and not _starts_with_any(s.get("region_code"), region_codes):
+            continue
+        same_kec = bool(place) and s.get("region_code") == place[3]
+        rank = (0 if near_place else 1 if same_kec else 2, dist if near_place else i)
+        out.append((rank, {"id": s.get("id"), "region_code": s.get("region_code"),
+                           "title": s.get("title") or s.get("name"), "summary": s.get("summary") or "",
+                           "type": s.get("type"), "lat": lat, "lon": lon,
+                           "distance_km": round(dist, 2) if dist is not None else None,
+                           "source": "kisah-kalender-budaya"}))
+    return [x for _, x in sorted(out, key=lambda t: t[0])]
 
 
 def events(date_from, date_to, region_code=None, place_id=None):
@@ -116,8 +139,8 @@ def events(date_from, date_to, region_code=None, place_id=None):
         if not start or end < date_from.isoformat() or start > date_to.isoformat():
             continue
         lat, lon = _latlon(e)
-        near = _nearest_place(lat, lon)
-        if region_code and not str(e.get("region_code") or "").startswith(region_code) and near != place_id:
+        near = _places_near(lat, lon)
+        if region_code and not str(e.get("region_code") or "").startswith(region_code) and place_id not in near:
             continue
         out.append({
             "id": e.get("id"),
@@ -128,7 +151,9 @@ def events(date_from, date_to, region_code=None, place_id=None):
             "start_date": start, "end_date": end,
             "time": e.get("start_time") or e.get("time"),
             "region_code": e.get("region_code"),
-            "place_id": near,
+            # tempat yang diminta didahulukan kalau acaranya di dekat tempat itu
+            "place_id": place_id if place_id in near else (near[0] if near else None),
+            "place_ids": near,
             "location_text": e.get("location_text"),
             "outdoor": e.get("setting") == "outdoor" if e.get("setting") else None,
             "lat": lat, "lon": lon,
@@ -169,6 +194,29 @@ def food(lat, lon, radius_m=3000, limit=5):
                         "closes_at": f.get("close_time"), "source": "bandung-xplore"})
     out.sort(key=lambda x: x["distance_m"])
     return out[:limit]
+
+
+DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def xplore_place(xplore_id: int) -> dict:
+    """Data satu tempat makan dari Bandung Xplore, diterjemahkan ke bentuk tempat Bolang (untuk stop kuliner)."""
+    key = config.XPLORE_API_KEY
+    path = f"/public/places/{xplore_id}" if key else f"/places/{xplore_id}"
+    f = _get("Bandung Xplore", config.XPLORE_API_URL, key, path, {})
+    if not isinstance(f, dict) or "lat" not in f:
+        raise AppError(404, "NOT_FOUND", "Tempat makan tidak ditemukan di Bandung Xplore.")
+    op, cl = f.get("open_time") or "00:00", f.get("close_time") or "23:59"
+    if cl <= op:  # buka sampai lewat tengah malam: dipotong di akhir hari
+        cl = "23:59"
+    closed = set(f.get("closed_days") or [])  # 0 = Senin
+    return {
+        "id": f"xplore:{f.get('id', xplore_id)}", "xplore_id": f.get("id", xplore_id), "name": f.get("name"),
+        "lat": float(f["lat"]), "lon": float(f["lon"]), "region_code": None, "category": "kuliner",
+        "food_type": FOOD_LABEL.get(f.get("food_type"), f.get("food_type")), "outdoor": False,
+        "opening_hours": {d: (None if i in closed else [op, cl]) for i, d in enumerate(DAY_KEYS)},
+        "default_visit_min": int(f.get("avg_visit_minutes") or 60), "source": "bandung-xplore",
+    }
 
 
 def today():

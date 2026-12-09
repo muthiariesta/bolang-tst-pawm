@@ -313,6 +313,9 @@ def test_context_events_from_kisah(c, monkeypatch):
     assert j["data"][1]["date"] == d(0)  # acara yang sudah mulai tetap tampil hari ini
     assert fake.calls[0][1] == {"from": d(0), "to": d(3)}  # bawaan hari ini sampai 3 hari ke depan
     assert [e["id"] for e in c.get("/api/context/events?region_code=32.17").json()["data"]] == ["e2"]
+    # acara di dekat tempat tetap muncul walaupun kode wilayahnya beda kabupaten
+    j = c.get("/api/context/events?region_code=32.04&place_id=gedung-sate").json()["data"]
+    assert [e["id"] for e in j] == ["e1"] and j[0]["place_id"] == "gedung-sate"
 
 
 def test_context_stories_and_down_service(c, monkeypatch):
@@ -321,6 +324,20 @@ def test_context_stories_and_down_service(c, monkeypatch):
         {"id": "s2", "region_code": "32.73.19", "title": "KAA", "summary": "Sejarah"}]}})
     j = c.get("/api/context/stories?region_codes=32.17").json()
     assert [s["id"] for s in j["data"]] == ["s1"]
+    assert len(c.get("/api/context/stories?region_codes=32.17,32.73").json()["data"]) == 2
+    j = c.get("/api/context/stories?region_codes=32.17&place_id=gedung-sate").json()
+    assert [s["id"] for s in j["data"]] == ["s1"]  # s2 tanpa koordinat, beda wilayah
+    _fake_upstream(monkeypatch, {"/stories": {"items": [
+        {"id": "s3", "region_code": "32.73.09", "title": "Gedung Sate", "location": {"lat": -6.9026, "lon": 107.619}}]}})
+    assert [s["id"] for s in c.get("/api/context/stories?region_codes=32.04&place_id=gedung-sate").json()["data"]] == ["s3"]
+    # kisah di dekat tempat naik ke atas walaupun kurang populer (kasus Tahura: Gua Jepang & Gua Belanda)
+    _fake_upstream(monkeypatch, {"/stories": {"items": [
+        {"id": "pop1", "region_code": "32.04.40", "title": "Situ Patenggang", "location": {"lat": -7.167, "lon": 107.358}},
+        {"id": "pop2", "region_code": "32.04.15", "title": "Cileunca", "location": {"lat": -7.198, "lon": 107.54}},
+        {"id": "pop3", "region_code": "32.04.31", "title": "Cisanti"},
+        {"id": "gua", "region_code": "32.04.06", "title": "Gua Jepang", "location": {"lat": -6.8562, "lon": 107.6327}}]}})
+    j = c.get("/api/context/stories?region_codes=32.04&place_id=tahura-djuanda").json()["data"]
+    assert j[0]["id"] == "gua" and j[0]["distance_km"] < 0.5
     _fake_upstream(monkeypatch, {})
     r = c.get("/api/context/stories?region_codes=32.17")
     assert r.status_code == 503 and r.json()["error"] == "UPSTREAM_ERROR"
@@ -340,3 +357,72 @@ def test_context_food_from_xplore(c, monkeypatch):
         {"place_id": 9, "name": "Mie Kocok", "food_type": "makanan_berat", "distance_km": 0.8, "halal": True}]}})
     j = c.get("/api/context/food?lat=-6.9025&lon=107.6188").json()
     assert j["data"][0]["distance_m"] == 800 and fake.calls[0][2]["X-API-Key"] == "kunci-xplore"
+
+
+def _stop_ids(it):
+    return [[s["place_snapshot"]["id"] for s in d["stops"]] for d in it["day_plans"]]
+
+
+def test_add_remove_place_and_delete_itinerary(c):
+    h, other = user(c, "edit@b.co"), user(c, "edit2@b.co")
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-pos-indonesia"],
+                "start_point": START, "start_date": next_weekday(1), "days": 1}).json()
+    url = f"/api/itineraries/{it['id']}"
+    first = it["order"][0]
+    j = c.post(url + "/places", headers=h, json={"place_id": "taman-lansia", "after_place_id": first}).json()
+    assert j["order"][1] == "taman-lansia" and "taman-lansia" in _stop_ids(j)[0]
+    assert c.post(url + "/places", headers=h, json={"place_id": "taman-lansia"}).json()["error"] == "ALREADY_IN_ITINERARY"
+    assert c.post(url + "/places", headers=h, json={"place_id": "tidak-ada"}).json()["error"] == "PLACE_NOT_FOUND"
+    assert c.post(url + "/places", headers=other, json={"place_id": "taman-film"}).status_code == 403
+    j = c.delete(url + "/places/taman-lansia", headers=h).json()
+    assert "taman-lansia" not in j["order"] and "taman-lansia" not in _stop_ids(j)[0]
+    c.delete(url + "/places/" + j["order"][0], headers=h)
+    assert c.delete(url + "/places/" + j["order"][1], headers=h).json()["error"] == "LAST_PLACE"
+    assert c.delete(url, headers=other).status_code == 403
+    assert c.delete(url, headers=h).status_code == 204
+    assert c.get(url, headers=h).status_code == 404
+
+
+def test_meal_from_xplore(c, monkeypatch):
+    h = user(c, "meal@b.co")
+    day = next_weekday(1)  # Selasa
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-pos-indonesia"],
+                "start_point": START, "start_date": day, "days": 1}).json()
+    url, first = f"/api/itineraries/{it['id']}", it["order"][0]
+    _fake_upstream(monkeypatch, {"/places/21": {"id": 21, "name": "Pasar Cihapit", "lat": -6.9055, "lon": 107.6255,
+                                                "category": "kuliner", "food_type": "makanan_berat", "open_time": "07:00",
+                                                "close_time": "16:00", "closed_days": [6], "avg_visit_minutes": 45}})
+    j = c.post(url + "/meals", headers=h, json={"xplore_id": 21, "after_place_id": first}).json()
+    stops = j["day_plans"][0]["stops"]
+    assert [s["place_snapshot"]["id"] for s in stops][:2] == [first, "xplore:21"]
+    meal_stop = stops[1]["place_snapshot"]
+    assert meal_stop["source"] == "bandung-xplore" and meal_stop["meal_id"] == j["meals"][0]["id"]
+    assert stops[1]["visit_min"] == 45 and j["meals"][0]["date"] == day and j["needs_refresh"] is False
+    assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "after_place_id": first}).json()["error"] == "ALREADY_IN_ITINERARY"
+    assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "date": "2099-01-01"}).json()["error"] == "DATE_OUT_OF_RANGE"
+    # itinerary tetap bisa dibuka & diubah walaupun Xplore mati (pakai salinan)
+    _fake_upstream(monkeypatch, {})
+    assert c.get(url, headers=h).json()["meals"][0]["name"] == "Pasar Cihapit"
+    j = c.delete(url + "/places/" + first, headers=h).json()
+    assert "xplore:21" in _stop_ids(j)[0]  # makan pindah ke akhir hari
+    assert c.post(url + "/meals", headers=h, json={"xplore_id": 99}).json()["error"] == "UPSTREAM_ERROR"
+    # template tidak membawa stop kuliner
+    c.patch(url, headers=h, json={"status": "selesai"})
+    assert c.post(url + "/share", headers=h).json()["place_ids"] == j["order"]
+    j = c.delete(url + "/meals/" + j["meals"][0]["id"], headers=h).json()
+    assert j["meals"] == [] and "xplore:21" not in _stop_ids(j)[0]
+    assert c.delete(url + "/meals/m_tidakada", headers=h).status_code == 404
+
+
+def test_migration_adds_meals_column(tmp_path, monkeypatch):
+    import sqlite3
+    from app import config, db
+    path = tmp_path / "old2.db"
+    s = sqlite3.connect(path)
+    s.execute("CREATE TABLE itineraries(id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, status TEXT NOT NULL, params TEXT"
+              " NOT NULL, order_ids TEXT NOT NULL, locked_ids TEXT NOT NULL, plan TEXT NOT NULL, created_at TEXT NOT NULL,"
+              " updated_at TEXT NOT NULL)")
+    s.commit(); s.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    db.init()
+    assert "meals" in {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(itineraries)")}

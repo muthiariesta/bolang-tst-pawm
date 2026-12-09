@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS places(
 CREATE TABLE IF NOT EXISTS itineraries(
   id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL,
   params TEXT NOT NULL, order_ids TEXT NOT NULL, locked_ids TEXT NOT NULL, plan TEXT NOT NULL,
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, meals TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS templates(
   id TEXT PRIMARY KEY, source_itinerary_id TEXT UNIQUE, days INTEGER NOT NULL,
   place_ids TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, partner_label TEXT,
@@ -55,6 +55,8 @@ def init():
         cols = {r[1] for r in c.execute("PRAGMA table_info(places)")}
         if "photo" not in cols:  # migrasi database lama tanpa kolom foto
             c.execute("ALTER TABLE places ADD COLUMN photo TEXT")
+        if "meals" not in {r[1] for r in c.execute("PRAGMA table_info(itineraries)")}:  # stop kuliner dari Xplore
+            c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
