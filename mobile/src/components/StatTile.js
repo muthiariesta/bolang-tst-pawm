@@ -5,11 +5,12 @@ import { COLORS, getTone } from '../theme/colors';
 import { RADIUS } from '../theme/spacing';
 
 // Ubin statistik kecil berlatar hijau muda (Detail Tempat: jam buka, lama bawaan, jarak).
-export default function StatTile({ icon, tone = 'green', value, label }) {
+// iconSet='mci' untuk ikon MaterialCommunityIcons (mis. 'map-marker-distance').
+export default function StatTile({ icon, iconSet, tone = 'green', value, label }) {
   const t = getTone(tone);
   return (
     <View style={styles.tile} accessibilityLabel={`${label}: ${value}`}>
-      <Icon name={icon} size={20} color={t.fg} />
+      <Icon name={icon} set={iconSet} size={20} color={t.fg} />
       <AppText variant="h3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.value}>
         {value}
       </AppText>

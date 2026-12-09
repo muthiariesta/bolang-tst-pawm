@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, FlatList, RefreshControl, Alert, StyleSheet } from 'react-native';
+import { View, FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import AppText from '../components/AppText';
 import Button from '../components/Button';
+import DeleteItineraryModal from '../components/DeleteItineraryModal';
 import HeaderBar from '../components/HeaderBar';
 import HeroCard from '../components/HeroCard';
 import ListRowCard from '../components/ListRowCard';
@@ -12,7 +12,8 @@ import UnderlineTabs from '../components/UnderlineTabs';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
-import { getItineraries, deleteItinerary } from '../services/ApiService';
+import { useToast } from '../context/ToastContext';
+import { getItineraries, getItinerary, deleteItinerary } from '../services/ApiService';
 import { departureLabel, formatDateRange, formatDateShort, toISODate } from '../utils/format';
 import { allStops, itineraryTitle, placeCount, statusOf, STATUS_LABELS } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
@@ -27,15 +28,34 @@ const FILTERS = [
 
 // Figma 22 · Rencana saya — Kartu Foto (tab Rencana)
 // Tab Semua | Draft | Selesai, kartu foto besar untuk rencana terdekat yang akan berangkat,
-// lalu "Rencana lainnya". Tekan lama kartu mana pun untuk menghapus itinerary.
+// lalu "Rencana lainnya". Ikon tempat sampah di tiap kartu untuk menghapus itinerary.
 export default function RencanaSayaScreen({ navigation }) {
   const { isLoggedIn, withAuth } = useAuth();
   const { gutter, columns } = useResponsive();
   const numColumns = columns(1, 2, 2);
   const [filter, setFilter] = useState('semua');
+  const [toDelete, setToDelete] = useState(null); // itinerary yang sedang dikonfirmasi untuk dihapus
+  const [deleting, setDeleting] = useState(false);
+  const toast = useToast();
   const today = toISODate();
 
-  const { data, setData, loading, error, refreshing, refetch, reload } = useApi(() => withAuth(getItineraries), [isLoggedIn], { immediate: false });
+  // GET /itineraries hanya mengirim ringkasan (id, status, tanggal, jumlah hari) tanpa daftar tempat,
+  // sehingga judul jatuh ke "Itinerary baru". Lengkapi tiap item dengan detailnya agar judul & foto
+  // di kartu sama dengan Detail Itinerary. Bila satu detail gagal, ringkasannya tetap tampil.
+  const loadItineraries = async () => {
+    const list = (await withAuth(getItineraries)) || [];
+    return Promise.all(
+      list.map(async (i) => {
+        if (i.day_plans) return i;
+        try {
+          return { ...i, ...(await withAuth(getItinerary, i.id)) };
+        } catch {
+          return i;
+        }
+      }),
+    );
+  };
+  const { data, setData, loading, error, refreshing, refetch, reload } = useApi(loadItineraries, [isLoggedIn], { immediate: false });
 
   // Muat ulang setiap kali tab dibuka (mis. setelah membuat itinerary baru)
   useFocusEffect(
@@ -66,23 +86,22 @@ export default function RencanaSayaScreen({ navigation }) {
 
   const openItinerary = (item) => navigation.navigate(ROUTES.DETAIL_ITINERARY, { id: item.id, itinerary: item });
 
-  // Tekan lama kartu → hapus itinerary (juga tersedia lewat ikon tempat sampah di Detail Itinerary)
-  const confirmDelete = (item) =>
-    Alert.alert('Hapus itinerary?', `"${itineraryTitle(item)}" akan dihapus permanen.`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await withAuth(deleteItinerary, item.id);
-            setData((prev) => (prev || []).filter((i) => i.id !== item.id));
-          } catch (e) {
-            Alert.alert('Gagal menghapus', e.message);
-          }
-        },
-      },
-    ]);
+  // Ikon tempat sampah di kartu (atau tekan lama kartu) → hapus itinerary; juga ada di Detail Itinerary
+  const confirmDelete = (item) => setToDelete(item);
+  const doDelete = async () => {
+    const item = toDelete;
+    setDeleting(true);
+    try {
+      await withAuth(deleteItinerary, item.id);
+      setData((prev) => (prev || []).filter((i) => i.id !== item.id));
+      toast.show({ tone: 'remove', message: 'Itinerary dihapus', detail: itineraryTitle(item) });
+    } catch (e) {
+      toast.show({ tone: 'error', message: 'Gagal menghapus itinerary', detail: e.message });
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  };
 
   const statusBadge = (item) => {
     const s = statusOf(item);
@@ -102,20 +121,17 @@ export default function RencanaSayaScreen({ navigation }) {
             height={168}
             onPress={() => openItinerary(featured)}
             onLongPress={() => confirmDelete(featured)}
+            onDelete={() => confirmDelete(featured)}
+            deleteTestID={`itinerary-${featured.id}-delete`}
           />
       ) : null}
-      {others.length ? <SectionHeader title="Rencana lainnya" meta={`${others.length} rencana`} /> : null}
+      {others.length ? <SectionHeader title="Rencana lainnya" /> : null}
     </View>
   );
 
   const footer = (
     <View style={styles.footer}>
       <Button title="Buat itinerary baru" onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />
-      {data?.length ? (
-        <AppText variant="caption" color="muted" align="center">
-          Tekan lama kartu untuk menghapus itinerary.
-        </AppText>
-      ) : null}
     </View>
   );
 
@@ -163,6 +179,7 @@ export default function RencanaSayaScreen({ navigation }) {
               status={statusBadge(item)}
               onPress={() => openItinerary(item)}
               onLongPress={() => confirmDelete(item)}
+              onDelete={() => confirmDelete(item)}
               testID={`itinerary-${item.id}`}
             />
           </View>
@@ -173,8 +190,16 @@ export default function RencanaSayaScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <HeaderBar large title="Rencana saya" subtitle="Itinerary yang kamu susun" />
+      <HeaderBar large title="Rencana saya" />
       {body}
+      <DeleteItineraryModal
+        visible={!!toDelete}
+        title={toDelete ? itineraryTitle(toDelete) : ''}
+        dateLabel={toDelete?.start_date ? formatDateRange(toDelete.start_date, toDelete.days) : null}
+        loading={deleting}
+        onConfirm={doDelete}
+        onClose={() => setToDelete(null)}
+      />
     </View>
   );
 }

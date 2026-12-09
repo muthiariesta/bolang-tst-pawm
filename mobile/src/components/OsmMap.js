@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
-import Svg, { Polyline, Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Path, Polyline, Circle, Text as SvgText } from 'react-native-svg';
 import AppText from './AppText';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/typography';
@@ -12,6 +12,10 @@ import { OSM_ATTRIBUTION, OSM_HEADERS, tileUrl } from '../services/OsmService';
 // tile 256 px digambar dengan <Image>, lalu garis & penanda digambar dengan react-native-svg di atasnya.
 // Zoom & posisi otomatis memuat semua titik. Lebar mengikuti container (responsif).
 //   <OsmMap markers={[{ lat, lon, label: '1', color }]} line={[{ lat, lon }, ...]} dashed height={200} />
+// marker { pin: true } digambar sebagai map pin (ujung lancip tepat di koordinat), selain itu bulatan.
+
+// Bentuk pin 32×42 dengan ujung di (0, 0); kepala bulat berpusat di (0, -27)
+const PIN_PATH = 'M0 0 C-3 -8 -15 -15 -15 -27 A15 15 0 1 1 15 -27 C15 -15 3 -8 0 0 Z';
 export default function OsmMap({ markers = [], line = [], dashed = false, height = 200, radius = RADIUS.lg - 4, accessibilityLabel = 'Peta', style }) {
   const [width, setWidth] = useState(0);
   const [failed, setFailed] = useState(0);
@@ -62,6 +66,15 @@ export default function OsmMap({ markers = [], line = [], dashed = false, height
             ) : null}
             {marks.map((m, i) => {
               const p = view.project(Number(m.lat), Number(m.lon));
+              if (m.pin) {
+                return (
+                  <G key={`p${i}`} x={p.x} y={p.y}>
+                    <Circle cx={0} cy={0} r={4} fill="rgba(0,0,0,0.25)" />
+                    <Path d={PIN_PATH} fill={m.color || COLORS.primary} stroke={COLORS.white} strokeWidth={2.5} strokeLinejoin="round" />
+                    <Circle cx={0} cy={-27} r={6} fill={COLORS.white} />
+                  </G>
+                );
+              }
               return [
                 <Circle key={`c${i}`} cx={p.x} cy={p.y} r={14} fill={m.color || COLORS.primary} stroke={COLORS.white} strokeWidth={2.5} />,
                 m.label != null ? (

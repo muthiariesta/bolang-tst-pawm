@@ -10,6 +10,7 @@ export const ROUTES = {
   PROFIL: 'Profil',
   // stack
   DETAIL_TEMPAT: 'DetailTempat',
+  DETAIL_KULINER: 'DetailKuliner',
   BUAT_ITINERARY: 'BuatItinerary',
   MENYUSUN: 'Menyusun',
   DETAIL_ITINERARY: 'DetailItinerary',

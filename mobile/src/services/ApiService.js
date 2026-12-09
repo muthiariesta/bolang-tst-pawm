@@ -189,8 +189,9 @@ export async function getEvents(regionCode, from, to, placeId) {
   return listOf(await orchestrator('/context/events', { query: { region_code: regionCode, from, to, place_id: placeId } }));
 }
 
-export async function getNearbyFood(lat, lon, radiusM = 3000) {
+// limit: Detail Tempat memakai 5 (bawaan server), Jelajahi 20 supaya chip Kuliner berisi semua kuliner.
+export async function getNearbyFood(lat, lon, radiusM = 3000, limit) {
   if (USE_DUMMY) return mock.getNearbyFood(lat, lon);
-  return listOf(await orchestrator('/context/food', { query: { lat, lon, radius_m: radiusM } }));
+  return listOf(await orchestrator('/context/food', { query: { lat, lon, radius_m: radiusM, limit } }));
 }
 

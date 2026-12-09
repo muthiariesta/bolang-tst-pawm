@@ -22,7 +22,7 @@ describe('peta OpenStreetMap (slippy map)', () => {
     expect(v.tiles.length >= 2).toBe(true);
     expect(v.tiles.every((t) => t.left < 360 && t.left + TILE_SIZE > 0)).toBe(true);
   });
-  test('URL tile OSM', () => {
-    expect(tileUrl(13, 6544, 4255)).toBe('https://tile.openstreetmap.org/13/6544/4255.png');
+  test('URL tile OSM (Humanitarian, OSM France)', () => {
+    expect(tileUrl(13, 6544, 4255)).toBe('https://a.tile.openstreetmap.fr/hot/13/6544/4255.png');
   });
 });
