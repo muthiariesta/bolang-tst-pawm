@@ -18,7 +18,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, db, integrations, planner, security, services
+from . import config, db, planner, security, services
 from .errors import AppError
 
 log = logging.getLogger("bolang")
@@ -265,35 +265,6 @@ def get_place_photo(place_id: str):
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "public, max-age=604800"})
 
 
-@r.get("/context/events", tags=["integrasi"], summary="Acara budaya (dari Kisah & Kalender Budaya)")
-def context_events(
-    from_: Optional[Date] = Query(None, alias="from", description="YYYY-MM-DD, bawaan hari ini"),
-    to: Optional[Date] = Query(None, description="YYYY-MM-DD, bawaan 3 hari dari hari ini"),
-    region_code: Optional[str] = Query(None, pattern=r"^\d{2}(\.\d{2}){0,2}$", description="Awalan kode wilayah"),
-    place_id: Optional[str] = Query(None, description="Acara di dekat tempat ini didahulukan"),
-):
-    """Acara budaya dari layanan Kisah & Kalender Budaya. `place_id` diisi kalau lokasi acara berada
-    dalam 1 km dari tempat di Katalog Tempat Bolang."""
-    start = from_ or config.today()
-    end = to or start + timedelta(days=3)
-    if end < start or (end - start).days > 62:
-        raise AppError(422, "VALIDATION_ERROR", "Rentang tanggal tidak valid (maksimal 62 hari).")
-    return {"data": integrations.events(start, end, region_code, place_id), "source": "kisah-kalender-budaya"}
-
-
-@r.get("/context/stories", tags=["integrasi"], summary="Kisah & legenda (dari Kisah & Kalender Budaya)")
-def context_stories(region_codes: List[str] = Query(default=[], description="Awalan kode wilayah, boleh lebih dari satu"),
-                    place_id: Optional[str] = Query(None, description="Ikut sertakan kisah yang lokasinya dekat tempat ini")):
-    codes = [x.strip() for v in region_codes for x in v.split(",") if x.strip()]  # terima ?a&a maupun ?a=1,2
-    return {"data": integrations.stories(codes, place_id), "source": "kisah-kalender-budaya"}
-
-
-@r.get("/context/food", tags=["integrasi"], summary="Kuliner di sekitar titik (dari Bandung Xplore)")
-def context_food(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-                 radius_m: int = Query(3000, ge=200, le=20000), limit: int = Query(5, ge=1, le=20)):
-    return {"data": integrations.food(lat, lon, radius_m, limit), "source": "bandung-xplore"}
-
-
 @r.post("/places", status_code=201, tags=["places"], summary="Tambah tempat (JWT admin)")
 def add_place(p: PlaceIn, _=Depends(security.admin_user)):
     with db.conn() as c:
@@ -417,11 +388,34 @@ class AddPlaceIn(BaseModel):
     after_place_id: Optional[str] = Field(default=None, description="Taruh setelah tempat ini. Kosong = di akhir")
 
 
+DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+class MealPlace(BaseModel):
+    """Salinan data tempat makan Bandung Xplore. Diisi oleh layanan integrasi Bolang, bukan diambil oleh core."""
+    xplore_id: int = Field(ge=1, examples=[21])
+    name: str = Field(min_length=1, max_length=120, examples=["Pasar Cihapit"])
+    lat: float = Field(ge=-90, le=90, examples=[-6.9055])
+    lon: float = Field(ge=-180, le=180, examples=[107.6255])
+    food_type: Optional[str] = Field(default=None, max_length=60, examples=["Makanan berat"])
+    opening_hours: Dict[str, Optional[List[str]]] = Field(description="Kunci mon sampai sun, nilai [buka, tutup] atau null")
+    default_visit_min: int = Field(default=60, ge=20, le=240)
+
+    @field_validator("opening_hours")
+    @classmethod
+    def _hours(cls, v):
+        if set(v) != set(DAY_KEYS):
+            raise ValueError("opening_hours wajib berisi mon sampai sun")
+        return _check_hours(v)
+
+
 class AddMealIn(BaseModel):
-    xplore_id: int = Field(ge=1, description="ID tempat makan di Bandung Xplore (dari /context/food)", examples=[21])
+    place: MealPlace = Field(description="Data tempat makan. Aplikasi memanggil POST /itineraries/{id}/meals di layanan "
+                             "integrasi (cukup kirim xplore_id); layanan itu yang mengisi field ini lalu meneruskan ke core")
     date: Optional[Date] = Field(default=None, description="Hari makan. Kosong = hari tempat after_place_id, atau hari pertama")
     after_place_id: Optional[str] = Field(default=None, description="Makan setelah tempat ini. Kosong = di akhir hari")
-    visit_min: Optional[int] = Field(default=None, ge=20, le=240, description="Lama makan (menit, 20-240). Kosong = dari Xplore, atau 60")
+    visit_min: Optional[int] = Field(default=None, ge=20, le=240, description="Lama makan (menit, 20-240). Kosong = "
+                                     "default_visit_min tempatnya")
 
 
 MAX_MEALS = 10
@@ -465,7 +459,8 @@ def _agent_brief(agent_id):
     if not a:
         return None
     a = db.agent_dict(a)
-    return {k: a[k] for k in ("id", "name", "services", "vehicle", "price_from", "price_unit", "verified", "active")}
+    return {k: a[k] for k in ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport",
+                              "verified", "active")}
 
 
 def _out(row, catalog):
@@ -648,10 +643,11 @@ def remove_place_from_itinerary(iid: str, place_id: str, user=Depends(security.c
 
 
 @r.post("/itineraries/{iid}/meals", tags=["itineraries"],
-        summary="Tambah tempat makan dari Bandung Xplore ke itinerary (JWT pemilik)")
+        summary="Tambah tempat makan ke itinerary (JWT pemilik, dipanggil lewat layanan integrasi)")
 def add_meal(iid: str, b: AddMealIn, user=Depends(security.current_user)):
-    """Data tempat makan diambil dari Bandung Xplore lalu disimpan sebagai salinan, jadi itinerary tetap bisa
-    dibuka walaupun layanan Xplore sedang mati. Stopnya ditandai `source: bandung-xplore`."""
+    """Core tidak memanggil Bandung Xplore. Layanan integrasi mengambil data tempat makannya, lalu meneruskan
+    permintaan ini dengan field `place`. Datanya disimpan sebagai salinan, jadi itinerary tetap bisa dibuka walaupun
+    layanan Xplore atau layanan integrasi sedang mati. Stopnya ditandai `source: bandung-xplore`."""
     with db.conn() as c:
         row = _load_owned(c, iid, user)
         params, order = json.loads(row["params"]), json.loads(row["order_ids"])
@@ -669,9 +665,13 @@ def add_meal(iid: str, b: AddMealIn, user=Depends(security.current_user)):
                         if any(s["place_snapshot"]["id"] == b.after_place_id for s in d["stops"])), dates[0])
         if day not in dates:
             raise AppError(422, "DATE_OUT_OF_RANGE", "Tanggal makan harus di dalam tanggal itinerary ini.")
-        if any(m["xplore_id"] == b.xplore_id and m["date"] == day for m in meals):
+        if any(m["xplore_id"] == b.place.xplore_id and m["date"] == day for m in meals):
             raise AppError(400, "ALREADY_IN_ITINERARY", "Tempat makan ini sudah ada di hari yang sama.")
-        place = integrations.xplore_place(b.xplore_id)
+        mp = b.place
+        place = {"id": f"xplore:{mp.xplore_id}", "xplore_id": mp.xplore_id, "name": mp.name, "lat": mp.lat,
+                 "lon": mp.lon, "region_code": None, "category": "kuliner", "food_type": mp.food_type,
+                 "outdoor": False, "opening_hours": mp.opening_hours, "default_visit_min": mp.default_visit_min,
+                 "source": "bandung-xplore"}
         meals.append({"id": "m_" + uuid.uuid4().hex[:8], "xplore_id": place["xplore_id"], "date": day,
                       "after_place_id": b.after_place_id, "visit_min": b.visit_min or place["default_visit_min"],
                       "place": place})
@@ -744,43 +744,85 @@ def _normalize_wa(v: str) -> str:
     return d
 
 
+AGENT_COLS = ("name", "description", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport",
+              "whatsapp", "coverage", "verified", "trips_count", "active")
+GUIDE_FIELDS = ("price_guide_per_day",)
+TRANSPORT_FIELDS = ("vehicle", "capacity", "price_transport")
+FIELD_LABEL = {"price_guide_per_day": "harga pemandu per hari", "vehicle": "kendaraan", "capacity": "kapasitas",
+               "price_transport": "harga transportasi"}
+
+
+def _check_coverage(v):
+    for code in v or []:
+        if not re.fullmatch(r"\d{2}(\.\d{2}){0,2}", code):
+            raise ValueError(f"kode wilayah tidak valid: {code}")
+    return v
+
+
 class AgentIn(BaseModel):
+    """Isi form "Tambah Agen Wisata". Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib
+    kalau layanan transportasi dipilih; field layanan yang tidak dipilih dikosongkan otomatis."""
     name: str = Field(min_length=2, max_length=80, examples=["Sora Trip Bandung"])
+    whatsapp: str = Field(pattern=WA, examples=["0812-2345-6789"])
+    services: List[SERVICES] = Field(min_length=1, description="pemandu, transportasi, atau keduanya",
+                                     examples=[["pemandu", "transportasi"]])
+    vehicle: Optional[str] = Field(default=None, min_length=2, max_length=40, description="Wajib untuk transportasi",
+                                   examples=["Mobil"])
+    capacity: Optional[int] = Field(default=None, ge=1, le=60, description="Jumlah orang. Wajib untuk transportasi",
+                                    examples=[6])
+    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000,
+                                               description="Rupiah per hari. Wajib untuk pemandu", examples=[250000])
+    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000,
+                                           description="Rupiah per hari. Wajib untuk transportasi", examples=[450000])
     description: Optional[str] = Field(default=None, max_length=300)
-    services: List[SERVICES] = Field(min_length=1, examples=[["pemandu", "transportasi"]])
-    vehicle: Optional[str] = Field(default=None, max_length=60, examples=["Mobil 6 kursi"])
-    price_from: Optional[int] = Field(default=None, ge=0, examples=[700000])
-    price_unit: Literal["grup", "orang"] = "grup"
-    whatsapp: str = Field(pattern=WA, examples=["0812-3456-7890"])
     coverage: List[str] = Field(default_factory=list, description="Awalan kode wilayah yang dilayani. Kosong = seluruh "
                                 "Bandung Raya", examples=[["32.73", "32.17"]])
     verified: bool = True
     trips_count: Optional[int] = Field(default=None, ge=0, description="Jumlah perjalanan menurut data mitra")
     active: bool = True
 
-    @field_validator("coverage")
-    @classmethod
-    def _cov(cls, v):
-        for code in v:
-            if not re.fullmatch(r"\d{2}(\.\d{2}){0,2}", code):
-                raise ValueError(f"kode wilayah tidak valid: {code}")
-        return v
+    _cov = field_validator("coverage")(lambda cls, v: _check_coverage(v))
 
 
 class AgentPatch(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=80)
-    description: Optional[str] = Field(default=None, max_length=300)
-    services: Optional[List[SERVICES]] = Field(default=None, min_length=1)
-    vehicle: Optional[str] = Field(default=None, max_length=60)
-    price_from: Optional[int] = Field(default=None, ge=0)
-    price_unit: Optional[Literal["grup", "orang"]] = None
     whatsapp: Optional[str] = Field(default=None, pattern=WA)
+    services: Optional[List[SERVICES]] = Field(default=None, min_length=1)
+    vehicle: Optional[str] = Field(default=None, min_length=2, max_length=40)
+    capacity: Optional[int] = Field(default=None, ge=1, le=60)
+    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    description: Optional[str] = Field(default=None, max_length=300)
     coverage: Optional[List[str]] = None
     verified: Optional[bool] = None
     trips_count: Optional[int] = Field(default=None, ge=0)
     active: Optional[bool] = None
 
-    _cov = field_validator("coverage")(lambda cls, v: AgentIn._cov(v) if v is not None else v)
+    _cov = field_validator("coverage")(lambda cls, v: _check_coverage(v))
+
+
+def _clean_agent(d: dict) -> dict:
+    """Kosongkan field layanan yang tidak dipilih, lalu pastikan field layanan yang dipilih terisi."""
+    d["services"] = sorted(set(d["services"]))
+    for svc, fields in (("pemandu", GUIDE_FIELDS), ("transportasi", TRANSPORT_FIELDS)):
+        if svc not in d["services"]:
+            for f in fields:
+                d[f] = None
+            continue
+        missing = [FIELD_LABEL[f] for f in fields if d.get(f) is None]
+        if missing:
+            raise AppError(422, "VALIDATION_ERROR", f"Layanan {svc} wajib mengisi " + ", ".join(missing) + ".")
+    for k in ("name", "whatsapp"):
+        if not d.get(k):
+            raise AppError(422, "VALIDATION_ERROR", f"{k} tidak boleh kosong.")
+    d["whatsapp"] = _normalize_wa(d["whatsapp"])
+    d["coverage"] = d.get("coverage") or []
+    return d
+
+
+def _agent_row_values(d: dict) -> list:
+    return [json.dumps(d[k]) if k in ("services", "coverage") else int(bool(d[k])) if k in ("verified", "active")
+            else d.get(k) for k in AGENT_COLS]
 
 
 class ContactIn(BaseModel):
@@ -800,12 +842,23 @@ def _lead(c, agent_id, kind, user_id=None, itinerary_id=None):
               (agent_id, kind, user_id, itinerary_id, db.now()))
 
 
+PUBLIC_AGENT_KEYS = ("id", "name", "description", "services", "vehicle", "capacity", "price_guide_per_day",
+                     "price_transport", "verified", "trips_count")
+
+
 def _agent_public(a, regions=()):
     """Data agen untuk pengguna. Nomor WhatsApp tidak dikirim di daftar; pakai POST /agents/{id}/contact."""
     cov = a["coverage"]
     match = sum(1 for r_ in regions if not cov or any(r_.startswith(p) for p in cov))
-    return {k: a[k] for k in ("id", "name", "description", "services", "vehicle", "price_from", "price_unit",
-                              "verified", "trips_count")} | {"coverage": cov, "match_count": match}
+    return {k: a[k] for k in PUBLIC_AGENT_KEYS} | {"coverage": cov, "match_count": match}
+
+
+def _agent_price(a, service=None):
+    """Harga untuk urutan daftar: harga layanan yang difilter, atau yang termurah dari layanan agen."""
+    prices = [a["price_guide_per_day"] if s == "pemandu" else a["price_transport"]
+              for s in ([service] if service else a["services"])]
+    prices = [p for p in prices if p is not None]
+    return min(prices) if prices else 10**12
 
 
 @r.get("/agents", tags=["agen"], summary="Daftar agen pemandu & transportasi mitra")
@@ -826,7 +879,7 @@ def list_agents(service: Optional[SERVICES] = None,
         regions = [catalog[i]["region_code"] for i in ids if i in catalog]
         rows = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents WHERE active=1").fetchall()]
     items = [_agent_public(a, regions) for a in rows if not service or service in a["services"]]
-    items.sort(key=lambda a: (-a["match_count"], a["price_from"] if a["price_from"] is not None else 10**12, a["name"]))
+    items.sort(key=lambda a: (-a["match_count"], _agent_price(a, service), a["name"]))
     for i, a in enumerate(items):
         a["recommended"] = i == 0 and bool(regions) and a["match_count"] > 0
     return {"data": items, "page": 1, "total": len(items)}
@@ -877,35 +930,32 @@ def admin_list_agents(_=Depends(security.admin_user)):
 
 @r.post("/admin/agents", status_code=201, tags=["admin"], summary="Tambah agen mitra (JWT admin)")
 def create_agent(b: AgentIn, _=Depends(security.admin_user)):
-    aid = "agt_" + uuid.uuid4().hex[:8]
-    ts = db.now()
+    d = _clean_agent(b.model_dump())
+    aid, ts = "agt_" + uuid.uuid4().hex[:8], db.now()
     with db.conn() as c:
-        c.execute("INSERT INTO agents(id,name,description,services,vehicle,price_from,price_unit,whatsapp,coverage,"
-                  "verified,trips_count,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                  (aid, b.name, b.description, json.dumps(sorted(set(b.services))), b.vehicle, b.price_from, b.price_unit,
-                   _normalize_wa(b.whatsapp), json.dumps(b.coverage), int(b.verified), b.trips_count, int(b.active), ts, ts))
+        c.execute(f"INSERT INTO agents(id,{','.join(AGENT_COLS)},created_at,updated_at) "
+                  f"VALUES(?,{','.join('?' * len(AGENT_COLS))},?,?)", [aid, *_agent_row_values(d), ts, ts])
         return db.agent_dict(c.execute("SELECT * FROM agents WHERE id=?", (aid,)).fetchone())
 
 
 @r.patch("/admin/agents/{agent_id}", tags=["admin"], summary="Ubah agen, termasuk menonaktifkan (JWT admin)")
 def patch_agent(agent_id: str, b: AgentPatch, _=Depends(security.admin_user)):
+    """Kirim field yang diubah saja. Mengganti `services` ke satu layanan otomatis mengosongkan field layanan
+    lainnya; menambah layanan berarti field layanan itu juga harus dikirim (kalau belum ada)."""
     fields = b.model_dump(exclude_unset=True)
     if not fields:
         raise AppError(422, "VALIDATION_ERROR", "Tidak ada field yang diubah.")
     with db.conn() as c:
-        if not c.execute("SELECT 1 FROM agents WHERE id=?", (agent_id,)).fetchone():
+        row = c.execute("SELECT * FROM agents WHERE id=?", (agent_id,)).fetchone()
+        if not row:
             raise AppError(404, "NOT_FOUND", "Agen tidak ditemukan.")
-        for k, v in fields.items():
-            if k in ("services", "coverage"):
-                v = json.dumps(sorted(set(v)) if k == "services" else v)
-            elif k in ("verified", "active"):
-                v = int(bool(v))
-            elif k == "whatsapp":
-                v = _normalize_wa(v)
-            elif k in ("name", "price_unit") and v is None:
+        cur = db.agent_dict(row)
+        for k in ("verified", "active"):
+            if k in fields and fields[k] is None:
                 raise AppError(422, "VALIDATION_ERROR", f"{k} tidak boleh kosong.")
-            c.execute(f"UPDATE agents SET {k}=? WHERE id=?", (v, agent_id))
-        c.execute("UPDATE agents SET updated_at=? WHERE id=?", (db.now(), agent_id))
+        d = _clean_agent({**{k: cur.get(k) for k in AGENT_COLS}, **fields})
+        c.execute(f"UPDATE agents SET {','.join(k + '=?' for k in AGENT_COLS)},updated_at=? WHERE id=?",
+                  [*_agent_row_values(d), db.now(), agent_id])
         return db.agent_dict(c.execute("SELECT * FROM agents WHERE id=?", (agent_id,)).fetchone())
 
 

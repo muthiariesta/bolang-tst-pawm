@@ -6,22 +6,23 @@
 Bentuk data mereka diterjemahkan di sini ke bentuk yang dipakai aplikasi Bolang, jadi kalau API mereka
 berubah cukup file ini yang disesuaikan. Hasil disimpan 10 menit; setelah gagal, adapter berhenti mencoba
 selama 60 detik dan endpoint menjawab 503 supaya aplikasi cukup menyembunyikan bagian itu.
+
+Lokasi tempat Bolang (untuk mencocokkan acara/kisah dengan tempat terdekat) diambil dari core lewat core_client.
 """
-import datetime
 import logging
 import math
 import time
 
 import httpx
 
-from . import config, db
+from . import config, core_client
 from .errors import AppError
 
 log = logging.getLogger("bolang.integrations")
 TTL, COOLDOWN, TIMEOUT = 600, 60, 8
 _cache: dict = {}
 _down_until: dict = {}
-UA = "BolangAPI/1.1 (https://bertigasamatitut.stei.fun/api/docs)"
+UA = f"BolangIntegrasi/{config.VERSION} (https://bertigasamatitut.stei.fun/api/docs)"
 
 
 def _get(service: str, base: str, key: str, path: str, params: dict):
@@ -86,9 +87,8 @@ def _places_near(lat, lon, max_km=NEAR_KM):
     tampil di Detail Tempat walaupun kode wilayahnya beda (mis. Tahura tercatat di Kota Bandung oleh mereka)."""
     if lat is None:
         return []
-    with db.conn() as c:
-        rows = c.execute("SELECT id, lat, lon FROM places").fetchall()
-    return [pid for d, pid in sorted((_km(lat, lon, r[1], r[2]), r[0]) for r in rows) if d <= max_km]
+    rows = core_client.places().values()
+    return [pid for d, pid in sorted((_km(lat, lon, p["lat"], p["lon"]), p["id"]) for p in rows) if d <= max_km]
 
 
 def _starts_with_any(code, prefixes):
@@ -97,10 +97,9 @@ def _starts_with_any(code, prefixes):
 
 # ---------------------------------------------------------------- Kisah & Kalender Budaya
 def _place(place_id):
-    if not place_id:
-        return None
-    with db.conn() as c:
-        return c.execute("SELECT id, lat, lon, region_code FROM places WHERE id=?", (place_id,)).fetchone()
+    """(id, lat, lon, region_code) tempat Bolang, atau None kalau tidak ada / core tidak bisa dihubungi."""
+    p = core_client.places().get(place_id) if place_id else None
+    return (p["id"], p["lat"], p["lon"], p["region_code"]) if p else None
 
 
 def stories(region_codes, place_id=None):
@@ -218,6 +217,3 @@ def xplore_place(xplore_id: int) -> dict:
         "default_visit_min": int(f.get("avg_visit_minutes") or 60), "source": "bandung-xplore",
     }
 
-
-def today():
-    return datetime.datetime.now(config.WIB).date()

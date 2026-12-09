@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS api_keys(
   created_at TEXT NOT NULL, last_used_at TEXT);
 CREATE TABLE IF NOT EXISTS agents(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, services TEXT NOT NULL, vehicle TEXT,
-  price_from INTEGER, price_unit TEXT NOT NULL DEFAULT 'grup', whatsapp TEXT NOT NULL, coverage TEXT NOT NULL,
+  capacity INTEGER, price_guide_per_day INTEGER, price_transport INTEGER, whatsapp TEXT NOT NULL, coverage TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 1, trips_count INTEGER, active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_leads(
@@ -80,6 +80,11 @@ def init():
             c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
         if "agent_id" not in icols:  # agen pemandu/transportasi yang dipilih pengguna
             c.execute("ALTER TABLE itineraries ADD COLUMN agent_id TEXT")
+        acols = {r[1] for r in c.execute("PRAGMA table_info(agents)")}
+        if "capacity" not in acols:  # form agen: kapasitas + harga pemandu/hari + harga transportasi
+            c.execute("ALTER TABLE agents ADD COLUMN capacity INTEGER")
+            c.execute("ALTER TABLE agents ADD COLUMN price_guide_per_day INTEGER")
+            c.execute("ALTER TABLE agents ADD COLUMN price_transport INTEGER")
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
@@ -119,4 +124,6 @@ def agent_dict(r) -> dict:
     d["coverage"] = json.loads(d["coverage"])
     d["verified"] = bool(d["verified"])
     d["active"] = bool(d["active"])
+    for old in ("price_from", "price_unit"):  # kolom lama di database sebelum v1.3, tidak dipakai lagi
+        d.pop(old, None)
     return d

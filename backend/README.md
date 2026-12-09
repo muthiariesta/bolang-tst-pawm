@@ -28,7 +28,7 @@ STB HG680P (Armbian, arm64, RAM 2 GB) hanya menjalankan container microservice. 
 
 Semua container memakai `restart: unless-stopped` dan rotasi log `max-size: 10m, max-file: 3`. Rahasia disimpan di `.env` yang tidak di-commit.
 
-Layanan inti tidak memanggil layanan tim lain. Data dari luar hanya OSRM (rute) dan Open-Meteo (cuaca). Keduanya memakai timeout 5 detik, retry 1 kali, lalu cache atau fallback. Kisah dan acara dari Kisah & Kalender Budaya serta kuliner dari Xplor Bandung digabungkan oleh Orkestrasi Rencana di luar STB.
+Layanan inti tidak memanggil layanan tim lain. Data dari luar hanya OSRM (rute) dan Open-Meteo (cuaca). Keduanya memakai timeout 5 detik, retry 1 kali, lalu cache atau fallback. Kisah dan acara dari Kisah & Kalender Budaya serta kuliner dari Xplor Bandung digabungkan oleh Orkestrasi Rencana di luar STB (folder [`integration/`](../integration/README.md), dijalankan di VM).
 
 ## 2. Daftar endpoint
 
@@ -163,7 +163,7 @@ Potongan respons `POST /itineraries` (hari pertama, saat OSRM tidak terjangkau s
 | Galat | 422 `DATE_OUT_OF_RANGE` (lewat atau lebih dari 15 hari ke depan), 422 parameter tidak valid, 503 Open-Meteo mati tanpa cache, 429 terlalu banyak permintaan |
 | Ambang hujan | 70% atau lebih, sama dengan `RAIN_RISK` |
 
-**Yang dipakai Orkestrasi Rencana dari Kisah & Kalender Budaya** (di luar STB, tidak dipanggil layanan inti): `GET /api/stories/summaries?region_codes=` memakai `region_code` kecamatan dari Katalog Tempat, dan `GET /api/events?region_code&from&to` untuk acara di tanggal perjalanan. Galat mereka berformat `{"detail": "..."}`, respons di-cache minimal 5 menit. Kuliner terdekat diambil dari Xplor Bandung.
+**Yang dipakai Orkestrasi Rencana dari Kisah & Kalender Budaya** (di luar STB, tidak dipanggil layanan inti): `GET /api/stories` dicocokkan dengan `region_code` dan koordinat tempat di Katalog Tempat, dan `GET /api/events?from&to` untuk acara di tanggal perjalanan. Galat mereka berformat `{"detail": "..."}`, respons di-cache minimal 5 menit. Kuliner terdekat diambil dari Xplor Bandung.
 
 ## 6. Aturan penjadwalan
 

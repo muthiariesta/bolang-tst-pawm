@@ -149,9 +149,10 @@ export function addPlaceToItinerary(token, id, body) {
 }
 
 // Tambah tempat makan dari Bandung Xplore ke itinerary yang sudah ada; balasannya itinerary yang dihitung ulang.
+// Lewat layanan integrasi (Orkestrasi Rencana): ia mengambil data tempat makan dari Xplore lalu meneruskannya ke STB.
 // meal: { xplore_id, date?, after_place_id?, visit_min? } (date kosong = hari pertama, akhir hari)
 export function addMeal(token, id, meal) {
-  return USE_DUMMY ? mock.addMeal(token, id, meal) : request(`/itineraries/${encodeURIComponent(id)}/meals`, { method: 'POST', token, body: meal });
+  return USE_DUMMY ? mock.addMeal(token, id, meal) : orchestrator(`/itineraries/${encodeURIComponent(id)}/meals`, { method: 'POST', token, body: meal });
 }
 
 // patch: { order?, locked?, visit_min?, status? }

@@ -1,0 +1,28 @@
+# Layanan Integrasi Bolang. Jalankan di VM/laptop, BUKAN di STB (STB hanya untuk microservice core).
+#   sudo docker compose up -d --build                    # nyalakan layanan
+#   sudo docker compose --profile tunnel up -d           # + buka ke internet lewat Cloudflare Tunnel
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+name: bolang-integrasi
+
+services:
+  integration:
+    build: .
+    image: bolang-integration:1.0
+    env_file: .env            # jangan di-commit
+    ports: ["127.0.0.1:8100:8000"]   # untuk cek lokal: curl http://localhost:8100/health
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logging
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    # Token tunnel KHUSUS layanan integrasi (bukan token tunnel STB). Service URL: http://integration:8000
+    command: tunnel --no-autoupdate run --token ${INTEGRATION_TUNNEL_TOKEN}
+    depends_on: [integration]
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
+    profiles: ["tunnel"]

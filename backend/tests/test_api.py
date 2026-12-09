@@ -285,98 +285,6 @@ def test_place_photo_is_cached(c, monkeypatch):
     assert c.get("/api/places/curug-dago/photo").json()["error"] == "UPSTREAM_ERROR"
 
 
-def _fake_upstream(monkeypatch, routes):
-    from app import integrations
-    integrations._cache.clear()
-    integrations._down_until.clear()
-
-    class Resp:
-        def __init__(self, data):
-            self.data = data
-
-        def raise_for_status(self):
-            if isinstance(self.data, Exception):
-                raise self.data
-
-        def json(self):
-            return self.data
-
-    def fake_get(url, params=None, headers=None, **kw):
-        fake_get.calls.append((url, params, headers))
-        for suffix, data in routes.items():
-            if url.endswith(suffix):
-                return Resp(data)
-        return Resp(RuntimeError("404"))
-
-    fake_get.calls = []
-    monkeypatch.setattr(integrations.httpx, "get", fake_get)
-    return fake_get
-
-
-def test_context_events_from_kisah(c, monkeypatch):
-    from datetime import date, timedelta
-    t = date.today()
-    d = lambda n: (t + timedelta(days=n)).isoformat()  # noqa: E731
-    fake = _fake_upstream(monkeypatch, {"/events": {"items": [
-        {"id": "e1", "name": "Gelar Budaya Gedung Sate", "description": "Degung", "start_date": d(0), "end_date": d(0),
-         "region_code": "32.73.09", "location": {"lat": -6.9026, "lon": 107.6189}, "status": "published"},
-        {"id": "e2", "name": "Festival Lembang", "start_date": d(-2), "end_date": d(1), "region_code": "32.17.01",
-         "location": {"lat": -6.81, "lon": 107.62}},
-        {"id": "e3", "name": "Draf", "start_date": d(1), "region_code": "32.73.01", "status": "pending"},
-        {"id": "e1", "name": "dobel", "start_date": d(0), "region_code": "32.73.09"},
-    ]}})
-    j = c.get("/api/context/events").json()
-    assert [e["id"] for e in j["data"]] == ["e1", "e2"]  # tanpa draf dan tanpa id ganda
-    assert j["data"][0]["place_id"] == "gedung-sate" and j["data"][0]["title"] == "Gelar Budaya Gedung Sate"
-    assert j["data"][1]["date"] == d(0)  # acara yang sudah mulai tetap tampil hari ini
-    assert fake.calls[0][1] == {"from": d(0), "to": d(3)}  # bawaan hari ini sampai 3 hari ke depan
-    assert [e["id"] for e in c.get("/api/context/events?region_code=32.17").json()["data"]] == ["e2"]
-    # acara di dekat tempat tetap muncul walaupun kode wilayahnya beda kabupaten
-    j = c.get("/api/context/events?region_code=32.04&place_id=gedung-sate").json()["data"]
-    assert [e["id"] for e in j] == ["e1"] and j[0]["place_id"] == "gedung-sate"
-
-
-def test_context_stories_and_down_service(c, monkeypatch):
-    _fake_upstream(monkeypatch, {"/stories": {"total": 2, "items": [
-        {"id": "s1", "region_code": "32.17.01", "title": "Sangkuriang", "summary": "Legenda", "type": "legenda"},
-        {"id": "s2", "region_code": "32.73.19", "title": "KAA", "summary": "Sejarah"}]}})
-    j = c.get("/api/context/stories?region_codes=32.17").json()
-    assert [s["id"] for s in j["data"]] == ["s1"]
-    assert len(c.get("/api/context/stories?region_codes=32.17,32.73").json()["data"]) == 2
-    j = c.get("/api/context/stories?region_codes=32.17&place_id=gedung-sate").json()
-    assert [s["id"] for s in j["data"]] == ["s1"]  # s2 tanpa koordinat, beda wilayah
-    _fake_upstream(monkeypatch, {"/stories": {"items": [
-        {"id": "s3", "region_code": "32.73.09", "title": "Gedung Sate", "location": {"lat": -6.9026, "lon": 107.619}}]}})
-    assert [s["id"] for s in c.get("/api/context/stories?region_codes=32.04&place_id=gedung-sate").json()["data"]] == ["s3"]
-    # kisah di dekat tempat naik ke atas walaupun kurang populer (kasus Tahura: Gua Jepang & Gua Belanda)
-    _fake_upstream(monkeypatch, {"/stories": {"items": [
-        {"id": "pop1", "region_code": "32.04.40", "title": "Situ Patenggang", "location": {"lat": -7.167, "lon": 107.358}},
-        {"id": "pop2", "region_code": "32.04.15", "title": "Cileunca", "location": {"lat": -7.198, "lon": 107.54}},
-        {"id": "pop3", "region_code": "32.04.31", "title": "Cisanti"},
-        {"id": "gua", "region_code": "32.04.06", "title": "Gua Jepang", "location": {"lat": -6.8562, "lon": 107.6327}}]}})
-    j = c.get("/api/context/stories?region_codes=32.04&place_id=tahura-djuanda").json()["data"]
-    assert j[0]["id"] == "gua" and j[0]["distance_km"] < 0.5
-    _fake_upstream(monkeypatch, {})
-    r = c.get("/api/context/stories?region_codes=32.17")
-    assert r.status_code == 503 and r.json()["error"] == "UPSTREAM_ERROR"
-
-
-def test_context_food_from_xplore(c, monkeypatch):
-    from app import config
-    monkeypatch.setattr(config, "XPLORE_API_KEY", "")
-    fake = _fake_upstream(monkeypatch, {"/places": [
-        {"id": 1, "name": "Batagor Dekat", "lat": -6.9030, "lon": 107.6195, "food_type": "jajanan", "is_open_now": True},
-        {"id": 2, "name": "Kafe Jauh", "lat": -6.80, "lon": 107.60, "food_type": "kafe", "is_open_now": False}]})
-    j = c.get("/api/context/food?lat=-6.9025&lon=107.6188").json()
-    assert [f["name"] for f in j["data"]] == ["Batagor Dekat"] and j["data"][0]["cuisine"] == "Jajanan"
-    assert "X-API-Key" not in fake.calls[0][2]
-    monkeypatch.setattr(config, "XPLORE_API_KEY", "kunci-xplore")
-    fake = _fake_upstream(monkeypatch, {"/public/eat-now": {"results": [
-        {"place_id": 9, "name": "Mie Kocok", "food_type": "makanan_berat", "distance_km": 0.8, "halal": True}]}})
-    j = c.get("/api/context/food?lat=-6.9025&lon=107.6188").json()
-    assert j["data"][0]["distance_m"] == 800 and fake.calls[0][2]["X-API-Key"] == "kunci-xplore"
-
-
 def _stop_ids(it):
     return [[s["place_snapshot"]["id"] for s in d["stops"]] for d in it["day_plans"]]
 
@@ -407,17 +315,20 @@ def test_meal_from_xplore(c, monkeypatch):
     it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-pos-indonesia"],
                 "start_point": START, "start_date": day, "days": 1}).json()
     url, first = f"/api/itineraries/{it['id']}", it["order"][0]
-    _fake_upstream(monkeypatch, {"/places/21": {"id": 21, "name": "Pasar Cihapit", "lat": -6.9055, "lon": 107.6255,
-                                                "category": "kuliner", "food_type": "makanan_berat", "open_time": "07:00",
-                                                "close_time": "16:00", "closed_days": [6], "avg_visit_minutes": 45}})
-    j = c.post(url + "/meals", headers=h, json={"xplore_id": 21, "after_place_id": first}).json()
+    hours = {d: ["07:00", "16:00"] for d in ("mon", "tue", "wed", "thu", "fri", "sat")} | {"sun": None}
+    cihapit = {"xplore_id": 21, "name": "Pasar Cihapit", "lat": -6.9055, "lon": 107.6255, "food_type": "Makanan berat",
+               "opening_hours": hours, "default_visit_min": 45}  # bentuk yang dikirim layanan integrasi
+    assert c.post(url + "/meals", headers=h, json={"xplore_id": 21}).status_code == 422  # core tidak memanggil Xplore
+    bad = {**cihapit, "opening_hours": {"mon": ["07:00", "16:00"]}}
+    assert c.post(url + "/meals", headers=h, json={"place": bad}).status_code == 422
+    j = c.post(url + "/meals", headers=h, json={"place": cihapit, "after_place_id": first}).json()
     stops = j["day_plans"][0]["stops"]
     assert [s["place_snapshot"]["id"] for s in stops][:2] == [first, "xplore:21"]
     meal_stop = stops[1]["place_snapshot"]
     assert meal_stop["source"] == "bandung-xplore" and meal_stop["meal_id"] == j["meals"][0]["id"]
     assert stops[1]["visit_min"] == 45 and j["meals"][0]["date"] == day and j["needs_refresh"] is False
-    assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "after_place_id": first}).json()["error"] == "ALREADY_IN_ITINERARY"
-    assert c.post(url + "/meals", headers=h, json={"xplore_id": 21, "date": "2099-01-01"}).json()["error"] == "DATE_OUT_OF_RANGE"
+    assert c.post(url + "/meals", headers=h, json={"place": cihapit, "after_place_id": first}).json()["error"] == "ALREADY_IN_ITINERARY"
+    assert c.post(url + "/meals", headers=h, json={"place": cihapit, "date": "2099-01-01"}).json()["error"] == "DATE_OUT_OF_RANGE"
     # ubah lama kunjungan: tempat katalog dan tempat makan lewat PATCH yang sama
     mid = j["meals"][0]["id"]
     j2 = c.patch(url, headers=h, json={"visit_min": {first: 30, mid: 90}}).json()
@@ -425,12 +336,10 @@ def test_meal_from_xplore(c, monkeypatch):
     assert st[first] == 30 and st["xplore:21"] == 90 and j2["meals"][0]["visit_min"] == 90
     assert c.patch(url, headers=h, json={"visit_min": {"curug-dago": 30}}).json()["error"] == "VALIDATION_ERROR"
     assert c.patch(url, headers=h, json={"visit_min": {first: 19}}).json()["error"] == "VALIDATION_ERROR"  # minimal 20
-    # itinerary tetap bisa dibuka & diubah walaupun Xplore mati (pakai salinan)
-    _fake_upstream(monkeypatch, {})
+    # itinerary memakai salinan data, jadi tidak bergantung pada Xplore
     assert c.get(url, headers=h).json()["meals"][0]["name"] == "Pasar Cihapit"
     j = c.delete(url + "/places/" + first, headers=h).json()
     assert "xplore:21" in _stop_ids(j)[0]  # makan pindah ke akhir hari
-    assert c.post(url + "/meals", headers=h, json={"xplore_id": 99}).json()["error"] == "UPSTREAM_ERROR"
     # template tidak membawa stop kuliner
     c.patch(url, headers=h, json={"status": "selesai"})
     assert c.post(url + "/share", headers=h).json()["place_ids"] == j["order"]
@@ -542,15 +451,28 @@ def test_admin_delete_place_and_released_template(c):
 def test_agents_flow(c):
     from urllib.parse import unquote
     adm, h, other = login(c, "admin@jr.test", "adminpass123"), user(c, "trip@b.co"), user(c, "trip2@b.co")
-    base = {"name": "Agen Uji Lembang", "services": ["pemandu", "transportasi"], "vehicle": "Mobil 6 kursi",
-            "price_from": 700000, "whatsapp": "0812-3456-7890", "coverage": ["32.17"]}
+    base = {"name": "Agen Uji Lembang", "whatsapp": "0812-2345-6789", "services": ["pemandu", "transportasi"],
+            "vehicle": "Mobil", "capacity": 6, "price_guide_per_day": 250000, "price_transport": 450000,
+            "coverage": ["32.17"]}
     assert c.post("/api/admin/agents", headers=h, json=base).status_code == 403
     assert c.post("/api/admin/agents", headers=adm, json={**base, "coverage": ["bandung"]}).status_code == 422
     assert c.post("/api/admin/agents", headers=adm, json={**base, "services": ["kuliner"]}).status_code == 422
+    # field wajib per layanan
+    r = c.post("/api/admin/agents", headers=adm, json={**base, "capacity": None})
+    assert r.status_code == 422 and "kapasitas" in r.json()["message"]
+    assert c.post("/api/admin/agents", headers=adm, json={**base, "price_guide_per_day": None}).status_code == 422
     a1 = c.post("/api/admin/agents", headers=adm, json=base).json()
-    assert a1["whatsapp"] == "6281234567890" and a1["active"] and a1["services"] == ["pemandu", "transportasi"]
+    assert a1["whatsapp"] == "6281223456789" and a1["active"] and a1["services"] == ["pemandu", "transportasi"]
+    assert (a1["vehicle"], a1["capacity"], a1["price_guide_per_day"], a1["price_transport"]) == ("Mobil", 6, 250000, 450000)
+    assert "price_from" not in a1
+    # pemandu saja: field transportasi yang ikut terkirim dikosongkan
     a2 = c.post("/api/admin/agents", headers=adm, json={**base, "name": "Agen Uji Kota", "services": ["pemandu"],
-                "price_from": 400000, "coverage": ["32.73"], "whatsapp": "+62 811 111 1111"}).json()
+                "price_guide_per_day": 200000, "coverage": ["32.73"], "whatsapp": "+62 811 111 1111"}).json()
+    assert a2["vehicle"] is None and a2["capacity"] is None and a2["price_transport"] is None
+    a3 = c.post("/api/admin/agents", headers=adm, json={"name": "Agen Uji Mobil", "whatsapp": "081300001111",
+                "services": ["transportasi"], "vehicle": "Minibus", "capacity": 12, "price_transport": 900000,
+                "coverage": ["32.73"]}).json()
+    assert a3["price_guide_per_day"] is None
     # daftar publik: tanpa nomor WA, yang paling cocok dengan wilayah rencana di atas
     lst = c.get("/api/agents?place_ids=tangkuban-parahu,orchid-forest-cikole").json()["data"]
     mine = [x for x in lst if x["id"] in (a1["id"], a2["id"])]
@@ -561,7 +483,7 @@ def test_agents_flow(c):
     # pilih agen saat membuat itinerary, lalu ganti & batalkan lewat PATCH
     it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate"], "start_point": START,
                 "start_date": next_weekday(1), "days": 2, "agent_id": a1["id"]}).json()
-    assert it["agent"]["id"] == a1["id"] and it["agent"]["vehicle"] == "Mobil 6 kursi"
+    assert it["agent"]["id"] == a1["id"] and it["agent"]["capacity"] == 6 and it["agent"]["price_transport"] == 450000
     url = f"/api/itineraries/{it['id']}"
     assert c.patch(url, headers=h, json={"agent_id": "agt_tidakada"}).json()["error"] == "AGENT_NOT_FOUND"
     assert c.patch(url, headers=h, json={"agent_id": a2["id"]}).json()["agent"]["id"] == a2["id"]
@@ -570,12 +492,19 @@ def test_agents_flow(c):
     assert c.get(f"/api/agents?itinerary_id={it['id']}", headers=other).status_code == 403
     # hubungi lewat WhatsApp: pesan terisi dari itinerary
     j = c.post(f"/api/agents/{a1['id']}/contact", headers=h, json={"itinerary_id": it["id"], "people": 4}).json()
-    assert j["whatsapp_url"].startswith("https://wa.me/6281234567890?text=")
+    assert j["whatsapp_url"].startswith("https://wa.me/6281223456789?text=")
     assert "Gedung Sate" in unquote(j["whatsapp_url"]) and "4 orang" in j["message"]
     assert c.post(f"/api/agents/{a1['id']}/contact").json()["whatsapp_url"].startswith("https://wa.me/")  # tanpa login
     assert c.post(f"/api/agents/{a1['id']}/contact", json={"itinerary_id": it["id"]}).status_code == 401
     # admin: edit, nonaktifkan, jumlah lead, hapus
-    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"price_from": 750000}).json()["price_from"] == 750000
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"price_transport": 500000}).json()["price_transport"] == 500000
+    j = c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu"]}).json()
+    assert j["services"] == ["pemandu"] and j["vehicle"] is None and j["price_guide_per_day"] == 250000
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu", "transportasi"]}).status_code == 422
+    j = c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu", "transportasi"],
+                "vehicle": "Mobil", "capacity": 6, "price_transport": 450000}).json()
+    assert j["services"] == ["pemandu", "transportasi"] and j["capacity"] == 6
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"name": None}).status_code == 422
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"coverage": ["xx"]}).status_code == 422
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"whatsapp": "08123"}).status_code == 422
     c.patch(f"/api/admin/agents/{a2['id']}", headers=adm, json={"active": False})
@@ -588,3 +517,36 @@ def test_agents_flow(c):
     assert c.delete(f"/api/admin/agents/{a1['id']}", headers=adm).status_code == 204
     assert c.get(url, headers=h).json()["agent"] is None
     assert c.delete(f"/api/admin/agents/{a1['id']}", headers=adm).status_code == 404
+    # urutan: tanpa wilayah cocok, yang termurah untuk layanan yang difilter di atas
+    a4 = c.post("/api/admin/agents", headers=adm, json={**base, "name": "Agen Uji Murah", "price_transport": 300000,
+                "coverage": ["32.73"]}).json()
+    ids = [x["id"] for x in c.get("/api/agents?service=transportasi").json()["data"]]
+    assert ids.index(a4["id"]) < ids.index(a3["id"])  # 300 rb sebelum 900 rb
+
+
+def test_migration_agents_v12_to_v13(tmp_path, monkeypatch):
+    """Database STB versi 1.2 punya kolom price_from/price_unit; agen lama tetap terbaca dan bisa dilengkapi."""
+    import sqlite3
+    from app import config, db
+    path = tmp_path / "v12.db"
+    s = sqlite3.connect(path)
+    s.execute("CREATE TABLE agents(id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, services TEXT NOT NULL,"
+              " vehicle TEXT, price_from INTEGER, price_unit TEXT NOT NULL DEFAULT 'grup', whatsapp TEXT NOT NULL,"
+              " coverage TEXT NOT NULL, verified INTEGER NOT NULL DEFAULT 1, trips_count INTEGER,"
+              " active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    s.execute("INSERT INTO agents VALUES('agt_lama','Agen Lama',NULL,'[\"pemandu\"]',NULL,300000,'grup',"
+              "'6281200000000','[]',1,NULL,1,'2026-12-01','2026-12-01')")
+    s.commit(); s.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    db.init()
+    with db.conn() as con:
+        a = db.agent_dict(con.execute("SELECT * FROM agents").fetchone())
+    assert a["capacity"] is None and a["price_guide_per_day"] is None and "price_from" not in a
+    # agen baru tetap bisa ditambahkan ke tabel lama (price_unit punya nilai bawaan)
+    from app.main import AgentIn, AGENT_COLS, _agent_row_values, _clean_agent
+    d = _clean_agent(AgentIn(name="Agen Baru", whatsapp="0812 1111 2222", services=["pemandu"],
+                             price_guide_per_day=200000).model_dump())
+    with db.conn() as con:
+        con.execute(f"INSERT INTO agents(id,{','.join(AGENT_COLS)},created_at,updated_at) "
+                    f"VALUES(?,{','.join('?' * len(AGENT_COLS))},?,?)", ["agt_baru", *_agent_row_values(d), "x", "x"])
+        assert con.execute("SELECT price_guide_per_day FROM agents WHERE id='agt_baru'").fetchone()[0] == 200000
