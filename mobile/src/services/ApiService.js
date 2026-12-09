@@ -117,6 +117,16 @@ export function createPlace(token, place) {
   return USE_DUMMY ? mock.createPlace(token, place) : request('/places', { method: 'POST', token, body: place });
 }
 
+// Admin: ubah data tempat (PATCH /places/{id}). patch hanya berisi field yang diubah; ID tidak bisa diganti.
+export function updatePlace(token, id, patch) {
+  return USE_DUMMY ? mock.updatePlace(token, id, patch) : request(`/places/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: patch });
+}
+
+// Admin: hapus tempat dari Katalog Tempat (DELETE /places/{id}); tempat ikut keluar dari template.
+export function deletePlace(token, id) {
+  return USE_DUMMY ? mock.deletePlace(token, id) : request(`/places/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+}
+
 // ---- Itinerary -----------------------------------------------------------------
 // payload: { place_ids, start_point: {lat, lon}, start_date, days, travel_mode, max_hours?, title? }
 export function createItinerary(token, payload, { signal } = {}) {
@@ -158,6 +168,11 @@ export function shareItinerary(token, id) {
 export async function getTemplates(params = {}) {
   if (USE_DUMMY) return mock.getTemplates(params);
   return unwrapList(await request('/templates', { query: params })).items;
+}
+
+// Admin: hapus template, termasuk yang dibagikan pengguna (DELETE /admin/templates/{id})
+export function deleteTemplate(token, id) {
+  return USE_DUMMY ? mock.deleteTemplate(token, id) : request(`/admin/templates/${encodeURIComponent(id)}`, { method: 'DELETE', token });
 }
 
 // ---- Rute & cuaca publik -----------------------------------------------------

@@ -30,7 +30,7 @@ const FILTERS = [
 // Tab Semua | Draft | Selesai, kartu foto besar untuk rencana terdekat yang akan berangkat,
 // lalu "Rencana lainnya". Ikon tempat sampah di tiap kartu untuk menghapus itinerary.
 export default function RencanaSayaScreen({ navigation }) {
-  const { isLoggedIn, withAuth } = useAuth();
+  const { isLoggedIn, isAdmin, withAuth } = useAuth();
   const { gutter, columns } = useResponsive();
   const numColumns = columns(1, 2, 2);
   const [filter, setFilter] = useState('semua');
@@ -131,7 +131,8 @@ export default function RencanaSayaScreen({ navigation }) {
 
   const footer = (
     <View style={styles.footer}>
-      <Button title="Buat itinerary baru" onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />
+      {/* Admin menyusun rencana untuk dibagikan sebagai template */}
+      <Button title={isAdmin ? 'Buat template baru' : 'Buat itinerary baru'} onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />
     </View>
   );
 

@@ -75,9 +75,6 @@ export default function ProfilScreen({ navigation }) {
         </Card>
       )}
 
-      {isAdmin ? (
-        <MenuItem icon="server-outline" tone="amber" title="Admin Katalog Tempat" subtitle="Tambah tempat ke Katalog Tempat" onPress={() => navigation.navigate(ROUTES.ADMIN_TAMBAH_TEMPAT)} />
-      ) : null}
       {isLoggedIn ? <MenuItem icon="shield-checkmark-outline" tone="blue" title="Akun & keamanan" onPress={accountInfo} /> : null}
       <MenuItem icon="help-circle-outline" tone="neutral" title="Bantuan & tentang" onPress={() => navigation.navigate(ROUTES.TENTANG)} />
 

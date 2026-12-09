@@ -11,10 +11,10 @@ import ToggleRow from '../components/ToggleRow';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
-import { createPlace } from '../services/ApiService';
+import { createPlace, updatePlace } from '../services/ApiService';
 import { CATEGORIES } from '../data/categories';
 import { DAY_KEYS, DAY_LABELS } from '../data/constants';
-import { buildOpeningHours } from '../utils/openingHours';
+import { buildOpeningHours, splitOpeningHours } from '../utils/openingHours';
 import { toISODate } from '../utils/format';
 import { slugify, validatePlace } from '../utils/validators';
 
@@ -34,24 +34,50 @@ const initialValues = () => ({
   outdoor: true,
 });
 
+// Mode edit: isi form dari data tempat yang sudah ada
+const valuesFromPlace = (p) => {
+  const { open, close, closedDays } = splitOpeningHours(p.opening_hours);
+  return {
+    ...initialValues(),
+    name: p.name || '',
+    id: p.id,
+    lat: p.lat != null ? String(p.lat) : '',
+    lon: p.lon != null ? String(p.lon) : '',
+    region_code: p.region_code || '',
+    category: p.category || 'curug',
+    open,
+    close,
+    closedDays,
+    default_visit_min: p.default_visit_min ? String(p.default_visit_min) : '60',
+    verified_at: p.verified_at || toISODate(),
+    description: p.description || '',
+    outdoor: p.outdoor !== false,
+  };
+};
+
 // Figma 16 · Admin — Tambah Tempat (aturan bisnis 9, POST /places dengan JWT admin)
-export default function AdminTambahTempatScreen({ navigation }) {
+// Dengan route.params.place layar ini menjadi Edit Tempat (PATCH /places/{id}).
+export default function AdminTambahTempatScreen({ navigation, route }) {
+  const editing = route?.params?.place || null;
   const { isAdmin, withAuth } = useAuth();
   const dialog = useDialog();
-  const [idEdited, setIdEdited] = useState(false);
+  const [idEdited, setIdEdited] = useState(!!editing);
   const [saving, setSaving] = useState(false);
-  const { values, errors, handleChange, setValue, handleSubmit, reset } = useForm(initialValues(), validatePlace);
+  const { values, errors, handleChange, setValue, handleSubmit, reset } = useForm(editing ? valuesFromPlace(editing) : initialValues(), validatePlace);
+  const mixedHours = editing ? splitOpeningHours(editing.opening_hours).mixed : false;
+  const screenTitle = editing ? 'Edit Tempat' : 'Tambah Tempat';
 
   if (!isAdmin) {
     return (
       <View style={styles.root}>
-        <HeaderBar title="Tambah Tempat" onBack={() => navigation.goBack()} />
+        <HeaderBar title={screenTitle} onBack={() => navigation.goBack()} />
         <StateView empty emptyIcon="lock-closed-outline" emptyTitle="Khusus admin tim" emptyText="Hanya akun berperan admin yang dapat menambah tempat ke Katalog Tempat." />
       </View>
     );
   }
 
   const onName = (text) => {
+    if (editing) return setValue('name', text); // ID tempat lama tidak ikut berubah
     setValue('name', text);
     if (!idEdited) setValue('id', slugify(text));
   };
@@ -77,6 +103,17 @@ export default function AdminTambahTempatScreen({ navigation }) {
     };
     setSaving(true);
     try {
+      if (editing) {
+        const { id, verified_at, ...patch } = place; // PATCH tidak menerima id & verified_at
+        if (!patch.description) patch.description = null; // deskripsi dikosongkan
+        await withAuth(updatePlace, editing.id, patch);
+        dialog.alert('Perubahan tersimpan', `Data ${place.name} sudah diperbarui.`, [{ text: 'Selesai', onPress: () => navigation.goBack() }], {
+          tone: 'primary',
+          label: 'Berhasil',
+          icon: 'checkmark-circle-outline',
+        });
+        return;
+      }
       await withAuth(createPlace, place);
       dialog.alert('Tersimpan', `${place.name} sudah masuk Katalog Tempat.`, [
         { text: 'Tambah lagi', style: 'secondary', onPress: () => { reset(initialValues()); setIdEdited(false); } },
@@ -93,8 +130,8 @@ export default function AdminTambahTempatScreen({ navigation }) {
     <Screen
       keyboard
       gap={14}
-      header={<HeaderBar title="Tambah Tempat" subtitle="Katalog Tempat Bandung Raya" onBack={() => navigation.goBack()} />}
-      footer={<Button title="Simpan ke Katalog Tempat" onPress={handleSubmit(save)} loading={saving} testID="btn-save-place" />}
+      header={<HeaderBar title={screenTitle} subtitle={editing ? editing.name : 'Katalog Tempat Bandung Raya'} onBack={() => navigation.goBack()} />}
+      footer={<Button title={editing ? 'Simpan perubahan' : 'Simpan ke Katalog Tempat'} onPress={handleSubmit(save)} loading={saving} testID="btn-save-place" />}
     >
       <CustomInput label="Nama tempat" placeholder="mis. Curug Cimahi" value={values.name} onChangeText={onName} error={errors.name} />
       <CustomInput
@@ -104,8 +141,9 @@ export default function AdminTambahTempatScreen({ navigation }) {
           setIdEdited(true);
           setValue('id', t.toLowerCase());
         }}
+        editable={!editing}
         error={errors.id}
-        hint="Dibuat otomatis dari nama. Tidak bisa diubah setelah disimpan."
+        hint={editing ? 'ID tempat tidak bisa diubah.' : 'Dibuat otomatis dari nama. Tidak bisa diubah setelah disimpan.'}
         autoCapitalize="none"
       />
       <View style={styles.row}>
@@ -136,11 +174,16 @@ export default function AdminTambahTempatScreen({ navigation }) {
           Tutup pada hari
         </AppText>
         <CategoryChips wrap multi items={DAY_KEYS.map((k) => ({ key: k, label: DAY_LABELS[k] }))} selected={values.closedDays} onSelect={toggleDay} />
+        {mixedHours ? (
+          <AppText variant="caption" color="muted">
+            Jam buka tempat ini berbeda tiap hari. Kalau disimpan, semua hari buka memakai jam di atas.
+          </AppText>
+        ) : null}
       </View>
 
       <View style={styles.row}>
         <CustomInput style={styles.flex} label="Lama kunjungan (menit)" value={values.default_visit_min} onChangeText={handleChange('default_visit_min')} error={errors.default_visit_min} keyboardType="number-pad" maxLength={3} />
-        <CustomInput style={styles.flex} label="Tanggal verifikasi" value={values.verified_at} onChangeText={handleChange('verified_at')} error={errors.verified_at} keyboardType="numbers-and-punctuation" maxLength={10} />
+        <CustomInput style={styles.flex} label="Tanggal verifikasi" editable={!editing} value={values.verified_at} onChangeText={handleChange('verified_at')} error={errors.verified_at} keyboardType="numbers-and-punctuation" maxLength={10} />
       </View>
 
       <CustomInput label="Deskripsi (opsional)" multiline value={values.description} onChangeText={handleChange('description')} maxLength={400} />

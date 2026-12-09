@@ -43,11 +43,19 @@ const navTheme = {
 
 function MainTabs({ navigation }) {
   const { count } = usePlan();
+  const { isAdmin } = useAuth();
   return (
     <Tab.Navigator
       screenOptions={{ headerShown: false }}
-      // Tombol + di tengah membuka Buat Itinerary; badge = jumlah tempat terpilih
-      tabBar={(props) => <FabTabBar {...props} icons={TAB_ICONS} fabBadge={count} onFabPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />}
+      // Tombol + di tengah: wisatawan → Buat Itinerary (badge = jumlah tempat terpilih),
+      // admin → Tambah Tempat ke Katalog Tempat
+      tabBar={(props) =>
+        isAdmin ? (
+          <FabTabBar {...props} icons={TAB_ICONS} fabLabel="Tambah tempat" onFabPress={() => navigation.navigate(ROUTES.ADMIN_TAMBAH_TEMPAT)} />
+        ) : (
+          <FabTabBar {...props} icons={TAB_ICONS} fabBadge={count} onFabPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY)} />
+        )
+      }
     >
       <Tab.Screen name={ROUTES.JELAJAHI} component={JelajahiScreen} />
       <Tab.Screen name={ROUTES.RENCANA} component={RencanaSayaScreen} />

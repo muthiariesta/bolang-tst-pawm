@@ -11,7 +11,10 @@ import StateView from '../components/StateView';
 import TemplateCard from '../components/TemplateCard';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
-import { getPlaces, getTemplates } from '../services/ApiService';
+import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
+import { useToast } from '../context/ToastContext';
+import { deleteTemplate, getPlaces, getTemplates } from '../services/ApiService';
 import { templateTitle } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
 import { COLORS, PALETTE } from '../theme/colors';
@@ -30,8 +33,11 @@ export default function TemplateScreen({ navigation }) {
   const numColumns = columns(1, 2, 3);
   const [days, setDays] = useState('all');
   const [open, setOpen] = useState(null); // template yang sedang dilihat (modal Figma 25)
+  const { isAdmin, withAuth } = useAuth(); // admin tidak memakai template, tapi boleh menghapusnya
+  const dialog = useDialog();
+  const toast = useToast();
 
-  const { data, loading, error, refreshing, refetch, reload } = useApi(() => getTemplates(), []);
+  const { data, setData, loading, error, refreshing, refetch, reload } = useApi(() => getTemplates(), []);
   const { data: catalog } = useApi(() => getPlaces(), []);
   const byId = useMemo(() => Object.fromEntries((catalog?.items || []).map((p) => [p.id, p])), [catalog]);
 
@@ -50,6 +56,36 @@ export default function TemplateScreen({ navigation }) {
     setOpen(null);
     navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: t.place_ids, days: t.days, title: templateTitle(t, byId) } });
   };
+  // Admin: hapus template. Pop-up template ditutup dulu karena iOS tidak bisa menumpuk dua Modal.
+  const confirmDeleteTemplate = (t) => {
+    const title = templateTitle(t, byId);
+    setOpen(null);
+    setTimeout(
+      () =>
+        dialog.alert(
+          'Hapus template ini?',
+          `${title} tidak akan tampil lagi di Template. Itinerary asalnya tidak ikut terhapus.`,
+          [
+            { text: 'Batal', style: 'cancel' },
+            {
+              text: 'Hapus template',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await withAuth(deleteTemplate, t.id);
+                  setData((prev) => (prev || []).filter((x) => x.id !== t.id));
+                  toast.show({ tone: 'remove', message: 'Template dihapus', detail: title });
+                } catch (e) {
+                  toast.show({ tone: 'error', message: 'Gagal menghapus template', detail: e.message });
+                }
+              },
+            },
+          ],
+          { tone: 'danger', },
+        ),
+      400,
+    );
+  };
   const openStops = (open?.place_ids || []).map((id) => byId[id] || { id, name: id });
 
   const templateModal = (
@@ -59,7 +95,13 @@ export default function TemplateScreen({ navigation }) {
       tone="primary"
       title={open ? templateTitle(open, byId) : ''}
       highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat` } : null}
-      primary={open ? { title: 'Pakai template', icon: 'copy-outline', onPress: () => startFromTemplate(open), testID: 'btn-use-template' } : null}
+      primary={
+        !open
+          ? null
+          : isAdmin
+            ? { title: 'Hapus template', variant: 'danger', icon: 'trash-outline', onPress: () => confirmDeleteTemplate(open), testID: 'btn-delete-template' }
+            : { title: 'Pakai template', icon: 'copy-outline', onPress: () => startFromTemplate(open), testID: 'btn-use-template' }
+      }
       testID="template-modal"
     >
       {/* Urutan kunjungan: nomor dipakai karena ini memang urutan rute */}

@@ -1,5 +1,5 @@
 import { addDays, diffDays, formatDateLong, formatDateShort, formatDistance, formatDuration, initials, weatherIcon, relativeDayLabel, monthShort, formatDateRange, departureLabel } from '../src/utils/format';
-import { buildOpeningHours, getHoursForDate, normalizeOpeningHours, summarizeHours, dayKeyOf, formatHours } from '../src/utils/openingHours';
+import { buildOpeningHours, splitOpeningHours, getHoursForDate, normalizeOpeningHours, summarizeHours, dayKeyOf, formatHours } from '../src/utils/openingHours';
 
 describe('format', () => {
   test('rentang tanggal itinerary & label keberangkatan', () => {
@@ -51,6 +51,12 @@ describe('opening hours', () => {
     expect(getHoursForDate(raw, '2026-11-27')).toBeNull(); // Jumat
     expect(getHoursForDate(raw, '2026-11-28')).toEqual({ open: '09:00', close: '15:30' });
     expect(summarizeHours(raw)).toBe('09:00–15:30 · tutup Jumat');
+    expect(raw.mon).toEqual(['09:00', '15:30']); // bentuk yang diterima backend
+  });
+  test('splitOpeningHours mengisi ulang form admin', () => {
+    const raw = buildOpeningHours({ open: '09:00', close: '15:30', closedDays: ['fri'] });
+    expect(splitOpeningHours(raw)).toEqual({ open: '09:00', close: '15:30', closedDays: ['fri'], mixed: false });
+    expect(splitOpeningHours({ ...raw, sat: ['07:00', '15:30'] }).mixed).toBe(true);
   });
   test('nama hari Indonesia & array juga diterima', () => {
     expect(normalizeOpeningHours({ senin: ['08:00', '16:00'] }).mon).toEqual({ open: '08:00', close: '16:00' });

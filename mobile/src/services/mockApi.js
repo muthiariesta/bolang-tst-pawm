@@ -233,6 +233,33 @@ export async function createPlace(token, place) {
   return place;
 }
 
+export async function updatePlace(token, id, patch) {
+  await wait();
+  const user = userFromToken(token);
+  if (user.role !== 'admin') fail(403, 'FORBIDDEN');
+  const i = store.places.findIndex((p) => p.id === id);
+  if (i < 0) fail(404, 'NOT_FOUND');
+  store.places[i] = { ...store.places[i], ...patch };
+  return store.places[i];
+}
+
+export async function deletePlace(token, id) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  if (!store.places.some((p) => p.id === id)) fail(404, 'NOT_FOUND');
+  store.places = store.places.filter((p) => p.id !== id);
+  store.templates = store.templates
+    .map((t) => ({ ...t, place_ids: t.place_ids.filter((x) => x !== id) }))
+    .filter((t) => t.place_ids.length);
+}
+
+export async function deleteTemplate(token, id) {
+  await wait();
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  if (!store.templates.some((t) => t.id === id)) fail(404, 'NOT_FOUND');
+  store.templates = store.templates.filter((t) => t.id !== id);
+}
+
 export async function createItinerary(token, payload) {
   await wait(1600);
   const user = userFromToken(token);

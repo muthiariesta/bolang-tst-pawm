@@ -124,11 +124,25 @@ export function summarizeHours(raw) {
 }
 
 // Untuk form admin: jam buka/tutup yang sama setiap hari, kecuali hari libur.
-// Bentuk yang dikirim ke POST /places: { mon: { open, close } | null, ... }
+// Bentuk yang diterima backend (POST/PATCH /places): { mon: ["08:00", "17:00"] | null, ... }
 export function buildOpeningHours({ open, close, closedDays = [] }) {
   const result = {};
   DAY_KEYS.forEach((k) => {
-    result[k] = closedDays.includes(k) ? null : { open, close };
+    result[k] = closedDays.includes(k) ? null : [open, close];
   });
   return result;
+}
+
+// Kebalikan buildOpeningHours, untuk mengisi form edit admin.
+// Jam diambil dari hari buka pertama; mixed = jam tiap hari tidak sama (form hanya punya satu jam).
+export function splitOpeningHours(raw) {
+  const week = normalizeOpeningHours(raw);
+  const openDays = DAY_KEYS.filter((k) => week[k]);
+  const first = openDays.length ? week[openDays[0]] : null;
+  return {
+    open: first?.open || '08:00',
+    close: first?.close || '17:00',
+    closedDays: openDays.length ? DAY_KEYS.filter((k) => !week[k]) : [],
+    mixed: openDays.some((k) => week[k].open !== first.open || week[k].close !== first.close),
+  };
 }

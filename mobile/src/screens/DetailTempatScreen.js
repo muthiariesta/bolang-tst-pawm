@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Linking, FlatList, Image, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,10 +28,12 @@ import FoodPhotoCard from '../components/FoodPhotoCard';
 import SectionHeader from '../components/SectionHeader';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
+import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { useLocation } from '../context/LocationContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
-import { getPlace, getPlaces, getTemplates, getEvents, getStories, getForecast, getNearbyFood } from '../services/ApiService';
+import { deletePlace, getPlace, getPlaces, getTemplates, getEvents, getStories, getForecast, getNearbyFood } from '../services/ApiService';
 import { DAY_KEYS, DAY_LABELS, RULES } from '../data/constants';
 import { formatHours, normalizeOpeningHours, dayKeyOf } from '../utils/openingHours';
 import { toISODate, addDays, formatDistance } from '../utils/format';
@@ -90,11 +92,46 @@ export default function DetailTempatScreen({ navigation, route }) {
     toast.show(planToast(f, adding, plan.count + (adding ? 1 : -1)));
   };
   const location = useLocation();
+  const { isAdmin, withAuth } = useAuth();
+  const dialog = useDialog();
+  // Khusus admin: hapus tempat dari Katalog Tempat (konfirmasi dulu)
+  const confirmDeletePlace = () =>
+    dialog.alert(
+      'Hapus tempat ini?',
+      `${place.name} akan dihapus dari Katalog Tempat dan dari template yang memuatnya. Itinerary yang sudah dibuat tetap bisa dibuka.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus tempat',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await withAuth(deletePlace, place.id);
+              plan.remove(place.id);
+              toast.show({ tone: 'remove', message: 'Tempat dihapus', detail: place.name });
+              navigation.goBack();
+            } catch (e) {
+              toast.show({ tone: 'error', message: 'Gagal menghapus tempat', detail: e.message });
+            }
+          },
+        },
+      ],
+      { tone: 'danger', },
+    );
   const [tab, setTab] = useState('ringkasan');
   const [modal, setModal] = useState(null); // { type: 'event' | 'story', item }
   const [photoIndex, setPhotoIndex] = useState(0);
 
-  const { data: place, loading, error, reload } = useApi(() => getPlace(placeId), [placeId], { initialData: initial || null });
+  const { data: place, loading, error, reload, refetch: refetchPlace } = useApi(() => getPlace(placeId), [placeId], { initialData: initial || null });
+  // Admin: setelah kembali dari Edit Tempat, data tempat diambil ulang (tanpa layar loading)
+  const firstFocus = useRef(true);
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    return navigation.addListener('focus', () => {
+      if (firstFocus.current) firstFocus.current = false;
+      else refetchPlace();
+    });
+  }, [isAdmin, navigation, refetchPlace]);
   const { data: templates } = useApi(() => getTemplates({ place_id: placeId }), [placeId]);
   // Katalog untuk mencari tempat terkait kisah (tombol "Lihat tempat" di pop-up kisah)
   const { data: catalog } = useApi(() => getPlaces(), []);
@@ -339,6 +376,29 @@ export default function DetailTempatScreen({ navigation, route }) {
 
       <View style={[styles.topBar, { top: insets.top + 8, paddingHorizontal: gutter }]} pointerEvents="box-none">
         <IconButton name="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel="Kembali" />
+        {/* Khusus admin: ubah data tempat. Pengguna biasa tidak melihat tombol ini. */}
+        {isAdmin ? (
+          <View style={styles.adminActions}>
+            <IconButton
+              name="pencil"
+              set="mci"
+              iconSize={22}
+              color="primaryDark"
+              onPress={() => navigation.navigate(ROUTES.ADMIN_TAMBAH_TEMPAT, { place })}
+              accessibilityLabel={`Edit ${place.name}`}
+              testID="btn-edit-place"
+            />
+            <IconButton
+              name="trash-can"
+              set="mci"
+              iconSize={22}
+              color="danger"
+              onPress={confirmDeletePlace}
+              accessibilityLabel={`Hapus ${place.name}`}
+              testID="btn-delete-place"
+            />
+          </View>
+        ) : null}
       </View>
 
       <EventDetailModal
@@ -408,6 +468,7 @@ const styles = StyleSheet.create({
   mapCard: { overflow: 'hidden' },
   mapFooter: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   tplList: { gap: 12, paddingVertical: 4 },
+  adminActions: { flexDirection: 'row', gap: 10 },
   topBar: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between' },
   cta: { backgroundColor: COLORS.card, paddingTop: 14, alignItems: 'center', ...SHADOW.nav },
   ctaInner: { width: '100%', maxWidth: MAX_WIDTH.form, flexDirection: 'row', alignItems: 'center', gap: 14 },
