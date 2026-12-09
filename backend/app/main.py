@@ -81,8 +81,6 @@ async def api_key_and_rate_limit(request: Request, call_next):
             if not row:
                 return err(401, "INVALID_API_KEY", "X-API-Key tidak dikenal atau sudah dicabut.")
             c.execute("UPDATE api_keys SET last_used_at=? WHERE id=?", (db.now(), row["id"]))
-            c.execute("INSERT INTO api_usage(key_id,day,calls) VALUES(?,?,1) "
-                      "ON CONFLICT(key_id,day) DO UPDATE SET calls=calls+1", (row["id"], config.today().isoformat()))
         bucket = f"key:{row['id']}"
         log.info("api_client=%s %s %s", row["name"], request.method, path)
     else:
@@ -212,9 +210,6 @@ class PlacePatch(BaseModel):
     default_visit_min: Optional[int] = Field(default=None, ge=5, le=720)
     outdoor: Optional[bool] = None
     photo: Optional[Photo] = None
-    promoted: Optional[bool] = Field(default=None, description="Tempat unggulan mitra: tampil paling atas dan "
-                                     "didahulukan sebagai pengganti saat hujan")
-    promo_label: Optional[str] = Field(default=None, max_length=40, examples=["Promosi"])
 
     @field_validator("opening_hours")
     @classmethod
@@ -235,7 +230,7 @@ def list_places(category: Optional[str] = None, region_code: Optional[str] = Non
     w = (" WHERE " + " AND ".join(where)) if where else ""
     with db.conn() as c:
         total = c.execute(f"SELECT COUNT(*) FROM places{w}", args).fetchone()[0]
-        rows = c.execute(f"SELECT * FROM places{w} ORDER BY promoted DESC, name LIMIT ? OFFSET ?",
+        rows = c.execute(f"SELECT * FROM places{w} ORDER BY name LIMIT ? OFFSET ?",
                          args + [limit, (page - 1) * limit]).fetchall()
     return {"data": [db.place_dict(x) for x in rows], "page": page, "total": total}
 
@@ -286,7 +281,7 @@ def patch_place(place_id: str, p: PlacePatch, _=Depends(security.admin_user)):
         for k, v in fields.items():
             if k in ("opening_hours", "photo"):
                 v = json.dumps(v) if v is not None else None
-            elif k in ("outdoor", "promoted"):
+            elif k == "outdoor":
                 v = int(bool(v))
             c.execute(f"UPDATE places SET {k}=? WHERE id=?", (v, place_id))
         c.execute("UPDATE places SET updated_at=? WHERE id=?", (db.now(), place_id))
@@ -377,8 +372,6 @@ class ItineraryIn(BaseModel):
 class ItineraryPatch(BaseModel):
     order: Optional[List[str]] = Field(default=None, description="Urutan baru place_ids (semua tempat)")
     locked: Optional[List[str]] = Field(default=None, description="place_ids yang dikunci posisinya")
-    visit_min: Optional[Dict[str, int]] = Field(default=None, description="Lama kunjungan baru (menit, 20-720) per "
-                                                "place_id, atau per id tempat makan (m_...)")
     status: Optional[Literal["draft", "selesai"]] = None
     agent_id: Optional[str] = Field(default=None, description="Pilih agen (GET /agents). null = batalkan pilihan")
 
@@ -459,8 +452,7 @@ def _agent_brief(agent_id):
     if not a:
         return None
     a = db.agent_dict(a)
-    return {k: a[k] for k in ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport",
-                              "verified", "active")}
+    return {k: a[k] for k in ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")}
 
 
 def _out(row, catalog):
@@ -502,7 +494,7 @@ def create_itinerary(b: ItineraryIn, user=Depends(security.current_user)):
         order, plan = _compute(params, b.place_ids, [], catalog, use_nn=True)
         iid, ts = uuid.uuid4().hex[:12], db.now()
         if b.agent_id:
-            _active_agent(c, b.agent_id)
+            _get_agent(c, b.agent_id)
         c.execute("INSERT INTO itineraries(id,owner_id,status,params,order_ids,locked_ids,plan,created_at,updated_at,"
                   "agent_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (iid, user["id"], "draft", json.dumps(params), json.dumps(order), "[]", json.dumps(plan), ts, ts,
@@ -548,20 +540,6 @@ def patch_itinerary(iid: str, b: ItineraryPatch, user=Depends(security.current_u
                 raise AppError(422, "VALIDATION_ERROR", f"locked berisi tempat di luar itinerary: {', '.join(bad)}")
             locked, recompute = b.locked, True
         meals = json.loads(row["meals"] or "[]")
-        if b.visit_min is not None:
-            # kunci = place_id (tempat katalog) atau id tempat makan (m_...) dari field meals
-            meal_ids = {m["id"] for m in meals}
-            bad = [k for k in b.visit_min if k not in order and k not in meal_ids]
-            if bad:
-                raise AppError(422, "VALIDATION_ERROR", f"visit_min berisi tempat di luar itinerary: {', '.join(bad)}")
-            if any(not MIN_VISIT <= v <= MAX_VISIT for v in b.visit_min.values()):
-                raise AppError(422, "VALIDATION_ERROR", f"Lama kunjungan harus {MIN_VISIT} sampai {MAX_VISIT} menit.")
-            for m in meals:
-                if m["id"] in b.visit_min:
-                    m["visit_min"] = b.visit_min[m["id"]]
-            places_only = {k: v for k, v in b.visit_min.items() if k not in meal_ids}
-            params["visit_min"] = {**params["visit_min"], **places_only}
-            recompute = True
         if recompute:
             # urutan manual dihormati; hanya perubahan kunci (tanpa order baru) yang mengurutkan ulang stop tak terkunci
             order, plan = _compute(params, order, locked, catalog, use_nn=b.order is None and b.locked is not None,
@@ -570,7 +548,7 @@ def patch_itinerary(iid: str, b: ItineraryPatch, user=Depends(security.current_u
         agent_id = row["agent_id"]
         if "agent_id" in b.model_fields_set and b.agent_id != agent_id:
             if b.agent_id:
-                _active_agent(c, b.agent_id)
+                _get_agent(c, b.agent_id)
                 _lead(c, b.agent_id, "select", user["id"], iid)
             agent_id = b.agent_id
             c.execute("UPDATE itineraries SET agent_id=? WHERE id=?", (agent_id, iid))
@@ -621,27 +599,6 @@ def add_place_to_itinerary(iid: str, b: AddPlaceIn, user=Depends(security.curren
         return _save_recomputed(c, row, iid, catalog, order=order[:i] + [b.place_id] + order[i:])
 
 
-@r.delete("/itineraries/{iid}/places/{place_id}", tags=["itineraries"],
-          summary="Hapus tempat dari itinerary (JWT pemilik)")
-def remove_place_from_itinerary(iid: str, place_id: str, user=Depends(security.current_user)):
-    with db.conn() as c:
-        row = _load_owned(c, iid, user)
-        order, locked = json.loads(row["order_ids"]), json.loads(row["locked_ids"])
-        if place_id not in order:
-            raise AppError(404, "NOT_FOUND", "Tempat ini tidak ada di itinerary.")
-        if len(order) == 1:
-            raise AppError(400, "LAST_PLACE", "Itinerary harus berisi minimal satu tempat. "
-                                              "Hapus itinerary-nya kalau sudah tidak dipakai.")
-        params = json.loads(row["params"])
-        params["visit_min"].pop(place_id, None)
-        meals = json.loads(row["meals"] or "[]")
-        for m in meals:  # makan yang ditaruh setelah tempat ini pindah ke akhir hari
-            if m.get("after_place_id") == place_id:
-                m["after_place_id"] = None
-        return _save_recomputed(c, row, iid, db.all_places(c), order=[x for x in order if x != place_id],
-                                locked=[x for x in locked if x != place_id], params=params, meals=meals)
-
-
 @r.post("/itineraries/{iid}/meals", tags=["itineraries"],
         summary="Tambah tempat makan ke itinerary (JWT pemilik, dipanggil lewat layanan integrasi)")
 def add_meal(iid: str, b: AddMealIn, user=Depends(security.current_user)):
@@ -676,17 +633,6 @@ def add_meal(iid: str, b: AddMealIn, user=Depends(security.current_user)):
                       "after_place_id": b.after_place_id, "visit_min": b.visit_min or place["default_visit_min"],
                       "place": place})
         return _save_recomputed(c, row, iid, db.all_places(c), meals=meals)
-
-
-@r.delete("/itineraries/{iid}/meals/{meal_id}", tags=["itineraries"],
-          summary="Hapus tempat makan dari itinerary (JWT pemilik)")
-def remove_meal(iid: str, meal_id: str, user=Depends(security.current_user)):
-    with db.conn() as c:
-        row = _load_owned(c, iid, user)
-        meals = json.loads(row["meals"] or "[]")
-        if not any(m["id"] == meal_id for m in meals):
-            raise AppError(404, "NOT_FOUND", "Tempat makan ini tidak ada di itinerary.")
-        return _save_recomputed(c, row, iid, db.all_places(c), meals=[m for m in meals if m["id"] != meal_id])
 
 
 @r.post("/itineraries/{iid}/share", status_code=201, tags=["templates"],
@@ -744,26 +690,18 @@ def _normalize_wa(v: str) -> str:
     return d
 
 
-AGENT_COLS = ("name", "description", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport",
-              "whatsapp", "coverage", "verified", "trips_count", "active")
+AGENT_COLS = ("name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")
 GUIDE_FIELDS = ("price_guide_per_day",)
 TRANSPORT_FIELDS = ("vehicle", "capacity", "price_transport")
 FIELD_LABEL = {"price_guide_per_day": "harga pemandu per hari", "vehicle": "kendaraan", "capacity": "kapasitas",
                "price_transport": "harga transportasi"}
 
 
-def _check_coverage(v):
-    for code in v or []:
-        if not re.fullmatch(r"\d{2}(\.\d{2}){0,2}", code):
-            raise ValueError(f"kode wilayah tidak valid: {code}")
-    return v
-
-
 class AgentIn(BaseModel):
     """Isi form "Tambah Agen Wisata". Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib
     kalau layanan transportasi dipilih; field layanan yang tidak dipilih dikosongkan otomatis."""
-    name: str = Field(min_length=2, max_length=80, examples=["Sora Trip Bandung"])
-    whatsapp: str = Field(pattern=WA, examples=["0812-2345-6789"])
+    name: str = Field(min_length=2, max_length=80, description="Nama agen", examples=["Sora Trip Bandung"])
+    whatsapp: str = Field(pattern=WA, description="Nomor WhatsApp", examples=["0812-2345-6789"])
     services: List[SERVICES] = Field(min_length=1, description="pemandu, transportasi, atau keduanya",
                                      examples=[["pemandu", "transportasi"]])
     vehicle: Optional[str] = Field(default=None, min_length=2, max_length=40, description="Wajib untuk transportasi",
@@ -774,14 +712,6 @@ class AgentIn(BaseModel):
                                                description="Rupiah per hari. Wajib untuk pemandu", examples=[250000])
     price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000,
                                            description="Rupiah per hari. Wajib untuk transportasi", examples=[450000])
-    description: Optional[str] = Field(default=None, max_length=300)
-    coverage: List[str] = Field(default_factory=list, description="Awalan kode wilayah yang dilayani. Kosong = seluruh "
-                                "Bandung Raya", examples=[["32.73", "32.17"]])
-    verified: bool = True
-    trips_count: Optional[int] = Field(default=None, ge=0, description="Jumlah perjalanan menurut data mitra")
-    active: bool = True
-
-    _cov = field_validator("coverage")(lambda cls, v: _check_coverage(v))
 
 
 class AgentPatch(BaseModel):
@@ -792,17 +722,12 @@ class AgentPatch(BaseModel):
     capacity: Optional[int] = Field(default=None, ge=1, le=60)
     price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000)
     price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000)
-    description: Optional[str] = Field(default=None, max_length=300)
-    coverage: Optional[List[str]] = None
-    verified: Optional[bool] = None
-    trips_count: Optional[int] = Field(default=None, ge=0)
-    active: Optional[bool] = None
-
-    _cov = field_validator("coverage")(lambda cls, v: _check_coverage(v))
 
 
 def _clean_agent(d: dict) -> dict:
     """Kosongkan field layanan yang tidak dipilih, lalu pastikan field layanan yang dipilih terisi."""
+    if not d.get("services"):
+        raise AppError(422, "VALIDATION_ERROR", "services tidak boleh kosong.")
     d["services"] = sorted(set(d["services"]))
     for svc, fields in (("pemandu", GUIDE_FIELDS), ("transportasi", TRANSPORT_FIELDS)):
         if svc not in d["services"]:
@@ -816,13 +741,11 @@ def _clean_agent(d: dict) -> dict:
         if not d.get(k):
             raise AppError(422, "VALIDATION_ERROR", f"{k} tidak boleh kosong.")
     d["whatsapp"] = _normalize_wa(d["whatsapp"])
-    d["coverage"] = d.get("coverage") or []
     return d
 
 
 def _agent_row_values(d: dict) -> list:
-    return [json.dumps(d[k]) if k in ("services", "coverage") else int(bool(d[k])) if k in ("verified", "active")
-            else d.get(k) for k in AGENT_COLS]
+    return [json.dumps(d[k]) if k == "services" else d.get(k) for k in AGENT_COLS]
 
 
 class ContactIn(BaseModel):
@@ -830,10 +753,10 @@ class ContactIn(BaseModel):
     people: Optional[int] = Field(default=None, ge=1, le=50, description="Jumlah orang")
 
 
-def _active_agent(c, agent_id):
-    a = c.execute("SELECT * FROM agents WHERE id=? AND active=1", (agent_id,)).fetchone()
+def _get_agent(c, agent_id):
+    a = c.execute("SELECT * FROM agents WHERE id=?", (agent_id,)).fetchone()
     if not a:
-        raise AppError(404, "AGENT_NOT_FOUND", "Agen tidak ditemukan atau sedang tidak aktif.")
+        raise AppError(404, "AGENT_NOT_FOUND", "Agen tidak ditemukan.")
     return db.agent_dict(a)
 
 
@@ -842,15 +765,12 @@ def _lead(c, agent_id, kind, user_id=None, itinerary_id=None):
               (agent_id, kind, user_id, itinerary_id, db.now()))
 
 
-PUBLIC_AGENT_KEYS = ("id", "name", "description", "services", "vehicle", "capacity", "price_guide_per_day",
-                     "price_transport", "verified", "trips_count")
+PUBLIC_AGENT_KEYS = ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")
 
 
-def _agent_public(a, regions=()):
-    """Data agen untuk pengguna. Nomor WhatsApp tidak dikirim di daftar; pakai POST /agents/{id}/contact."""
-    cov = a["coverage"]
-    match = sum(1 for r_ in regions if not cov or any(r_.startswith(p) for p in cov))
-    return {k: a[k] for k in PUBLIC_AGENT_KEYS} | {"coverage": cov, "match_count": match}
+def _agent_public(a):
+    """Data agen untuk pengguna. Nomor WhatsApp tidak dikirim; pakai POST /agents/{id}/contact."""
+    return {k: a[k] for k in PUBLIC_AGENT_KEYS}
 
 
 def _agent_price(a, service=None):
@@ -862,33 +782,19 @@ def _agent_price(a, service=None):
 
 
 @r.get("/agents", tags=["agen"], summary="Daftar agen pemandu & transportasi mitra")
-def list_agents(service: Optional[SERVICES] = None,
-                place_ids: Optional[str] = Query(None, description="place_id dipisah koma, untuk mengurutkan agen "
-                                                 "yang wilayah layanannya paling cocok"),
-                itinerary_id: Optional[str] = Query(None, description="Atau ambil tempat dari itinerary ini (JWT pemilik)"),
-                user=Depends(security.optional_user)):
-    """Agen aktif, yang paling banyak mencakup wilayah tempat-tempat di rencana diurutkan paling atas dan ditandai
-    `recommended: true` (label "Paling cocok")."""
+def list_agents(service: Optional[SERVICES] = Query(None, description="Filter: pemandu atau transportasi")):
+    """Urut dari harga termurah (harga layanan yang difilter). Nomor WhatsApp tidak ikut dikirim."""
     with db.conn() as c:
-        catalog = db.all_places(c)
-        ids = [x.strip() for x in (place_ids or "").split(",") if x.strip()]
-        if itinerary_id:
-            if not user:
-                raise AppError(401, "UNAUTHORIZED", "Login dulu untuk memakai itinerary_id.")
-            ids += json.loads(_load_owned(c, itinerary_id, user)["order_ids"])
-        regions = [catalog[i]["region_code"] for i in ids if i in catalog]
-        rows = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents WHERE active=1").fetchall()]
-    items = [_agent_public(a, regions) for a in rows if not service or service in a["services"]]
-    items.sort(key=lambda a: (-a["match_count"], _agent_price(a, service), a["name"]))
-    for i, a in enumerate(items):
-        a["recommended"] = i == 0 and bool(regions) and a["match_count"] > 0
-    return {"data": items, "page": 1, "total": len(items)}
+        rows = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents").fetchall()]
+    rows = [a for a in rows if not service or service in a["services"]]
+    rows.sort(key=lambda a: (_agent_price(a, service), a["name"]))
+    return {"data": [_agent_public(a) for a in rows], "page": 1, "total": len(rows)}
 
 
 @r.get("/agents/{agent_id}", tags=["agen"], summary="Detail agen")
 def get_agent(agent_id: str):
     with db.conn() as c:
-        return _agent_public(_active_agent(c, agent_id))
+        return _agent_public(_get_agent(c, agent_id))
 
 
 @r.post("/agents/{agent_id}/contact", tags=["agen"], summary="Link WhatsApp untuk menghubungi agen")
@@ -896,7 +802,7 @@ def contact_agent(agent_id: str, b: ContactIn = ContactIn(), user=Depends(securi
     """Mengembalikan link wa.me dengan pesan yang sudah terisi (tanggal, lama, dan tempat dari itinerary kalau ada).
     Setiap panggilan dicatat sebagai lead untuk mitra."""
     with db.conn() as c:
-        a = _active_agent(c, agent_id)
+        a = _get_agent(c, agent_id)
         lines = ["Halo " + a["name"] + ", saya menemukan Anda di aplikasi Bolang."]
         if b.itinerary_id:
             if not user:
@@ -917,10 +823,10 @@ def contact_agent(agent_id: str, b: ContactIn = ContactIn(), user=Depends(securi
             "whatsapp_url": f"https://wa.me/{a['whatsapp']}?text={urllib.parse.quote(msg)}"}
 
 
-@r.get("/admin/agents", tags=["admin"], summary="Semua agen + jumlah lead (JWT admin)")
+@r.get("/admin/agents", tags=["admin"], summary="Semua agen lengkap dengan nomor WhatsApp + jumlah lead (JWT admin)")
 def admin_list_agents(_=Depends(security.admin_user)):
     with db.conn() as c:
-        rows = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents ORDER BY active DESC, name").fetchall()]
+        rows = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents ORDER BY name").fetchall()]
         leads = {(x["agent_id"], x["kind"]): x["n"] for x in c.execute(
             "SELECT agent_id, kind, COUNT(*) n FROM agent_leads GROUP BY agent_id, kind").fetchall()}
     for a in rows:
@@ -938,7 +844,7 @@ def create_agent(b: AgentIn, _=Depends(security.admin_user)):
         return db.agent_dict(c.execute("SELECT * FROM agents WHERE id=?", (aid,)).fetchone())
 
 
-@r.patch("/admin/agents/{agent_id}", tags=["admin"], summary="Ubah agen, termasuk menonaktifkan (JWT admin)")
+@r.patch("/admin/agents/{agent_id}", tags=["admin"], summary="Ubah agen (JWT admin)")
 def patch_agent(agent_id: str, b: AgentPatch, _=Depends(security.admin_user)):
     """Kirim field yang diubah saja. Mengganti `services` ke satu layanan otomatis mengosongkan field layanan
     lainnya; menambah layanan berarti field layanan itu juga harus dikirim (kalau belum ada)."""
@@ -950,9 +856,6 @@ def patch_agent(agent_id: str, b: AgentPatch, _=Depends(security.admin_user)):
         if not row:
             raise AppError(404, "NOT_FOUND", "Agen tidak ditemukan.")
         cur = db.agent_dict(row)
-        for k in ("verified", "active"):
-            if k in fields and fields[k] is None:
-                raise AppError(422, "VALIDATION_ERROR", f"{k} tidak boleh kosong.")
         d = _clean_agent({**{k: cur.get(k) for k in AGENT_COLS}, **fields})
         c.execute(f"UPDATE agents SET {','.join(k + '=?' for k in AGENT_COLS)},updated_at=? WHERE id=?",
                   [*_agent_row_values(d), db.now(), agent_id])
@@ -1028,60 +931,6 @@ def delete_template(tid: str, _=Depends(security.admin_user)):
 
 
 # ================= admin: data tren =================
-@r.get("/admin/stats", tags=["admin"], summary="Data tren wisata dan pemakaian API (JWT admin)")
-def admin_stats(days: int = Query(30, ge=1, le=365, description="Rentang ke belakang dari hari ini"),
-                _=Depends(security.admin_user)):
-    """Ringkasan anonim dari itinerary yang disusun pengguna: tempat paling sering direncanakan, tempat yang
-    sering gagal masuk jadwal (tanda jam buka perlu dicek), hari mulai favorit, moda, peringatan hujan,
-    pemakaian API per mitra, dan tempat unggulan. Tidak memuat data pribadi."""
-    since = (config.today() - timedelta(days=days - 1)).isoformat()
-    with db.conn() as c:
-        catalog = db.all_places(c)
-        rows = c.execute("SELECT params,order_ids,plan,meals,created_at FROM itineraries WHERE created_at>=?",
-                         (since,)).fetchall()
-        users = c.execute("SELECT COUNT(*) FROM users WHERE role='user'").fetchone()[0]
-        new_users = c.execute("SELECT COUNT(*) FROM users WHERE role='user' AND created_at>=?", (since,)).fetchone()[0]
-        usage = c.execute("SELECT k.name, SUM(u.calls) calls, MAX(u.day) last_day FROM api_usage u "
-                          "JOIN api_keys k ON k.id=u.key_id WHERE u.day>=? GROUP BY k.id ORDER BY calls DESC",
-                          (since,)).fetchall()
-        tpl = c.execute("SELECT COUNT(*), SUM(featured), SUM(partner_label IS NOT NULL) FROM templates").fetchone()
-        agent_leads = c.execute(
-            "SELECT l.agent_id, a.name, SUM(l.kind='contact') contacts, SUM(l.kind='select') selections "
-            "FROM agent_leads l LEFT JOIN agents a ON a.id=l.agent_id WHERE l.created_at>=? GROUP BY l.agent_id "
-            "ORDER BY contacts + selections DESC", (since,)).fetchall()
-    per_day, planned, failed, modes, weekdays, meals = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
-    rain = 0
-    for x in rows:
-        params, plan = json.loads(x["params"]), json.loads(x["plan"])
-        per_day[x["created_at"][:10]] += 1
-        planned.update(json.loads(x["order_ids"]))
-        modes[params["travel_mode"]] += 1
-        weekdays[planner.WEEKDAYS[Date.fromisoformat(params["start_date"]).weekday()]] += 1
-        for u in plan["unscheduled"]:
-            if not u.get("source"):
-                failed[(u["place_id"], u["reason"])] += 1
-        rain += sum(1 for d in plan["day_plans"] for w in d["warnings"] if w["code"] == "RAIN_RISK")
-        meals.update(m["place"]["name"] for m in json.loads(x["meals"] or "[]"))
-    name = lambda pid: catalog[pid]["name"] if pid in catalog else pid  # noqa: E731
-    return {
-        "range": {"from": since, "to": config.today().isoformat(), "days": days},
-        "itineraries": {"total": len(rows), "per_day": [{"date": d, "count": n} for d, n in sorted(per_day.items())],
-                        "by_travel_mode": dict(modes), "by_start_weekday": dict(weekdays),
-                        "rain_warnings": rain},
-        "users": {"total": users, "new": new_users},
-        "top_places": [{"place_id": p, "name": name(p), "count": n} for p, n in planned.most_common(10)],
-        "often_unscheduled": [{"place_id": p, "name": name(p), "reason": r_, "count": n}
-                              for (p, r_), n in failed.most_common(10)],
-        "top_meals": [{"name": m, "count": n} for m, n in meals.most_common(5)],
-        "templates": {"total": tpl[0] or 0, "featured": tpl[1] or 0, "partner": tpl[2] or 0},
-        "promoted_places": [{"place_id": p["id"], "name": p["name"], "promo_label": p["promo_label"]}
-                            for p in catalog.values() if p["promoted"]],
-        "api_usage": [{"name": u["name"], "calls": u["calls"], "last_day": u["last_day"]} for u in usage],
-        "agent_leads": [{"agent_id": x["agent_id"], "name": x["name"], "contacts": x["contacts"],
-                         "selections": x["selections"]} for x in agent_leads],
-    }
-
-
 # ================= admin: API key =================
 class KeyIn(BaseModel):
     name: str = Field(pattern=r"^[a-z0-9-]{2,40}$", examples=["kisah-kalender-budaya"])

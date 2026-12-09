@@ -866,60 +866,6 @@
         }
       }
     },
-    "/api/itineraries/{iid}/places/{place_id}": {
-      "delete": {
-        "tags": [
-          "itineraries"
-        ],
-        "summary": "Hapus tempat dari itinerary (JWT pemilik)",
-        "operationId": "remove_place_from_itinerary_api_itineraries__iid__places__place_id__delete",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "iid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Iid"
-            }
-          },
-          {
-            "name": "place_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Place Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/itineraries/{iid}/meals": {
       "post": {
         "tags": [
@@ -954,60 +900,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/itineraries/{iid}/meals/{meal_id}": {
-      "delete": {
-        "tags": [
-          "itineraries"
-        ],
-        "summary": "Hapus tempat makan dari itinerary (JWT pemilik)",
-        "operationId": "remove_meal_api_itineraries__iid__meals__meal_id__delete",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "iid",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Iid"
-            }
-          },
-          {
-            "name": "meal_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Meal Id"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1169,13 +1061,8 @@
           "agen"
         ],
         "summary": "Daftar agen pemandu & transportasi mitra",
-        "description": "Agen aktif, yang paling banyak mencakup wilayah tempat-tempat di rencana diurutkan paling atas dan ditandai\n`recommended: true` (label \"Paling cocok\").",
+        "description": "Urut dari harga termurah (harga layanan yang difilter). Nomor WhatsApp tidak ikut dikirim.",
         "operationId": "list_agents_api_agents_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "service",
@@ -1194,44 +1081,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Filter: pemandu atau transportasi",
               "title": "Service"
-            }
-          },
-          {
-            "name": "place_ids",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "place_id dipisah koma, untuk mengurutkan agen yang wilayah layanannya paling cocok",
-              "title": "Place Ids"
             },
-            "description": "place_id dipisah koma, untuk mengurutkan agen yang wilayah layanannya paling cocok"
-          },
-          {
-            "name": "itinerary_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Atau ambil tempat dari itinerary ini (JWT pemilik)",
-              "title": "Itinerary Id"
-            },
-            "description": "Atau ambil tempat dari itinerary ini (JWT pemilik)"
+            "description": "Filter: pemandu atau transportasi"
           }
         ],
         "responses": {
@@ -1357,7 +1210,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Semua agen + jumlah lead (JWT admin)",
+        "summary": "Semua agen lengkap dengan nomor WhatsApp + jumlah lead (JWT admin)",
         "operationId": "admin_list_agents_api_admin_agents_get",
         "responses": {
           "200": {
@@ -1423,7 +1276,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Ubah agen, termasuk menonaktifkan (JWT admin)",
+        "summary": "Ubah agen (JWT admin)",
         "description": "Kirim field yang diubah saja. Mengganti `services` ke satu layanan otomatis mengosongkan field layanan\nlainnya; menambah layanan berarti field layanan itu juga harus dikirim (kalau belum ada).",
         "operationId": "patch_agent_api_admin_agents__agent_id__patch",
         "security": [
@@ -1652,57 +1505,6 @@
         }
       }
     },
-    "/api/admin/stats": {
-      "get": {
-        "tags": [
-          "admin"
-        ],
-        "summary": "Data tren wisata dan pemakaian API (JWT admin)",
-        "description": "Ringkasan anonim dari itinerary yang disusun pengguna: tempat paling sering direncanakan, tempat yang\nsering gagal masuk jadwal (tanda jam buka perlu dicek), hari mulai favorit, moda, peringatan hujan,\npemakaian API per mitra, dan tempat unggulan. Tidak memuat data pribadi.",
-        "operationId": "admin_stats_api_admin_stats_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 365,
-              "minimum": 1,
-              "description": "Rentang ke belakang dari hari ini",
-              "default": 30,
-              "title": "Days"
-            },
-            "description": "Rentang ke belakang dari hari ini"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/admin/api-keys": {
       "get": {
         "tags": [
@@ -1904,6 +1706,7 @@
             "maxLength": 80,
             "minLength": 2,
             "title": "Name",
+            "description": "Nama agen",
             "examples": [
               "Sora Trip Bandung"
             ]
@@ -1912,6 +1715,7 @@
             "type": "string",
             "pattern": "^\\+?[0-9 -]{9,20}$",
             "title": "Whatsapp",
+            "description": "Nomor WhatsApp",
             "examples": [
               "0812-2345-6789"
             ]
@@ -2002,55 +1806,6 @@
             "examples": [
               450000
             ]
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "coverage": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Coverage",
-            "description": "Awalan kode wilayah yang dilayani. Kosong = seluruh Bandung Raya",
-            "examples": [
-              [
-                "32.73",
-                "32.17"
-              ]
-            ]
-          },
-          "verified": {
-            "type": "boolean",
-            "title": "Verified",
-            "default": true
-          },
-          "trips_count": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trips Count",
-            "description": "Jumlah perjalanan menurut data mitra"
-          },
-          "active": {
-            "type": "boolean",
-            "title": "Active",
-            "default": true
           }
         },
         "type": "object",
@@ -2159,66 +1914,6 @@
               }
             ],
             "title": "Price Transport"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "coverage": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage"
-          },
-          "verified": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verified"
-          },
-          "trips_count": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trips Count"
-          },
-          "active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active"
           }
         },
         "type": "object",
@@ -2387,21 +2082,6 @@
             ],
             "title": "Locked",
             "description": "place_ids yang dikunci posisinya"
-          },
-          "visit_min": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Visit Min",
-            "description": "Lama kunjungan baru (menit, 20-720) per place_id, atau per id tempat makan (m_...)"
           },
           "status": {
             "anyOf": [
@@ -2918,33 +2598,6 @@
               {
                 "type": "null"
               }
-            ]
-          },
-          "promoted": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Promoted",
-            "description": "Tempat unggulan mitra: tampil paling atas dan didahulukan sebagai pengganti saat hujan"
-          },
-          "promo_label": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Promo Label",
-            "examples": [
-              "Promosi"
             ]
           }
         },

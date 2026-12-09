@@ -46,7 +46,7 @@ Base URL: `https://bertigasamatitut.stei.fun/api`. Lewat tunnel, hanya path bera
 | `POST /itineraries` | JWT | Buat itinerary dari `place_ids`, titik awal, tanggal mulai, jumlah hari, mode perjalanan |
 | `GET /itineraries` | JWT | Daftar itinerary milik sendiri |
 | `GET /itineraries/{id}` | JWT pemilik | Detail per hari: stop, waktu tiba, rute, cuaca, peringatan, daftar tidak terjadwal |
-| `PATCH /itineraries/{id}` | JWT pemilik | Ubah urutan (`order`), kunci stop (`locked`), lama kunjungan (`visit_min`), status (`draft`/`selesai`) |
+| `PATCH /itineraries/{id}` | JWT pemilik | Ubah urutan (`order`), kunci stop (`locked`), status (`draft`/`selesai`), agen (`agent_id`) |
 | `POST /itineraries/{id}/share` | JWT pemilik | Bagikan itinerary berstatus `selesai` sebagai template tanpa data pribadi |
 | `GET /templates?place_id&days` | Publik | Daftar template |
 | `POST /route/estimate` | Publik | Jarak & waktu tempuh antar dua titik (`driving` lewat OSRM, `walking` estimasi) |

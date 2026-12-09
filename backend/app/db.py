@@ -16,8 +16,7 @@ CREATE TABLE IF NOT EXISTS places(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
   region_code TEXT NOT NULL, category TEXT NOT NULL, opening_hours TEXT,
   default_visit_min INTEGER NOT NULL, outdoor INTEGER NOT NULL,
-  verified INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, photo TEXT, description TEXT,
-  promoted INTEGER NOT NULL DEFAULT 0, promo_label TEXT);
+  verified INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, photo TEXT, description TEXT);
 CREATE TABLE IF NOT EXISTS itineraries(
   id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL,
   params TEXT NOT NULL, order_ids TEXT NOT NULL, locked_ids TEXT NOT NULL, plan TEXT NOT NULL,
@@ -31,15 +30,12 @@ CREATE TABLE IF NOT EXISTS api_keys(
   key_hash TEXT UNIQUE NOT NULL, active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL, last_used_at TEXT);
 CREATE TABLE IF NOT EXISTS agents(
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, services TEXT NOT NULL, vehicle TEXT,
-  capacity INTEGER, price_guide_per_day INTEGER, price_transport INTEGER, whatsapp TEXT NOT NULL, coverage TEXT NOT NULL,
-  verified INTEGER NOT NULL DEFAULT 1, trips_count INTEGER, active INTEGER NOT NULL DEFAULT 1,
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, whatsapp TEXT NOT NULL, services TEXT NOT NULL, vehicle TEXT,
+  capacity INTEGER, price_guide_per_day INTEGER, price_transport INTEGER,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_leads(
   id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER,
   itinerary_id TEXT, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS api_usage(
-  key_id INTEGER NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key_id, day));
 """
 
 
@@ -68,9 +64,6 @@ def init():
             c.execute("ALTER TABLE places ADD COLUMN photo TEXT")
         if "description" not in cols:  # migrasi database lama tanpa kolom deskripsi
             c.execute("ALTER TABLE places ADD COLUMN description TEXT")
-        if "promoted" not in cols:  # tempat unggulan (promosi mitra)
-            c.execute("ALTER TABLE places ADD COLUMN promoted INTEGER NOT NULL DEFAULT 0")
-            c.execute("ALTER TABLE places ADD COLUMN promo_label TEXT")
         tcols = {r[1] for r in c.execute("PRAGMA table_info(templates)")}
         if "title" not in tcols:  # template mitra punya judul dan deskripsi sendiri
             c.execute("ALTER TABLE templates ADD COLUMN title TEXT")
@@ -80,11 +73,8 @@ def init():
             c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
         if "agent_id" not in icols:  # agen pemandu/transportasi yang dipilih pengguna
             c.execute("ALTER TABLE itineraries ADD COLUMN agent_id TEXT")
-        acols = {r[1] for r in c.execute("PRAGMA table_info(agents)")}
-        if "capacity" not in acols:  # form agen: kapasitas + harga pemandu/hari + harga transportasi
-            c.execute("ALTER TABLE agents ADD COLUMN capacity INTEGER")
-            c.execute("ALTER TABLE agents ADD COLUMN price_guide_per_day INTEGER")
-            c.execute("ALTER TABLE agents ADD COLUMN price_transport INTEGER")
+        if "coverage" in {r[1] for r in c.execute("PRAGMA table_info(agents)")}:
+            _migrate_agents_v13(c)
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
@@ -110,7 +100,8 @@ def place_dict(r) -> dict:
     d["opening_hours"] = json.loads(d["opening_hours"]) if d["opening_hours"] else None
     d["outdoor"] = bool(d["outdoor"])
     d["verified"] = bool(d["verified"])
-    d["promoted"] = bool(d.get("promoted"))
+    for old in ("promoted", "promo_label"):  # kolom tempat unggulan di database v1.2, tidak dipakai lagi
+        d.pop(old, None)
     d["photo"] = json.loads(d["photo"]) if d.get("photo") else None
     return d
 
@@ -118,12 +109,22 @@ def place_dict(r) -> dict:
 def all_places(c) -> dict:
     return {r["id"]: place_dict(r) for r in c.execute("SELECT * FROM places")}
 
+AGENT_V13 = ("id", "name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport",
+             "created_at", "updated_at")
+
+
+def _migrate_agents_v13(c):
+    """Tabel agen v1.2 (dengan coverage, verified, active, dll.) dibuat ulang hanya dengan field form agen.
+    Agen nonaktif ikut dibawa; field baru (kapasitas, harga) diisi admin lewat edit agen."""
+    old = {r[1] for r in c.execute("PRAGMA table_info(agents)")}
+    c.execute("ALTER TABLE agents RENAME TO agents_v12")
+    c.execute(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS agents("):SCHEMA.index("CREATE TABLE IF NOT EXISTS agent_leads(")])
+    cols = [k for k in AGENT_V13 if k in old]
+    c.execute(f"INSERT INTO agents({','.join(cols)}) SELECT {','.join(cols)} FROM agents_v12")
+    c.execute("DROP TABLE agents_v12")
+
+
 def agent_dict(r) -> dict:
     d = dict(r)
     d["services"] = json.loads(d["services"])
-    d["coverage"] = json.loads(d["coverage"])
-    d["verified"] = bool(d["verified"])
-    d["active"] = bool(d["active"])
-    for old in ("price_from", "price_unit"):  # kolom lama di database sebelum v1.3, tidak dipakai lagi
-        d.pop(old, None)
     return d
