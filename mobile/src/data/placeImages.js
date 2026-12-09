@@ -14,8 +14,11 @@ const USE_DUMMY = process.env.EXPO_PUBLIC_USE_DUMMY === 'true';
 
 // Wikimedia menolak unduhan langsung dari aplikasi (HTTP 403), jadi foto diambil lewat server Bolang:
 // GET /places/{id}/photo mengunduh foto sekali dari photo.url, menyimpannya, lalu menyajikannya.
+// Tempat di itinerary (place_snapshot) tidak membawa field photo, jadi fotonya juga diambil lewat
+// endpoint itu berdasarkan id. Kalau tempatnya tidak punya foto (404), PlaceImage memakai foto kategori.
 export function getPlaceImage(place) {
-  if (place?.photo?.url && API_URL && !USE_DUMMY) {
+  const isSnapshot = place && !('photo' in place) && place.id && !String(place.id).startsWith('xplore:');
+  if ((place?.photo?.url || isSnapshot) && API_URL && !USE_DUMMY) {
     return { uri: `${API_URL}/places/${encodeURIComponent(place.id)}/photo` };
   }
   const url = place?.photo?.url || place?.image_url;
