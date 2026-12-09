@@ -320,6 +320,26 @@ def patch_place(place_id: str, p: PlacePatch, _=Depends(security.admin_user)):
         return db.place_dict(c.execute("SELECT * FROM places WHERE id=?", (place_id,)).fetchone())
 
 
+@r.delete("/places/{place_id}", status_code=204, tags=["places"], summary="Hapus tempat dari katalog (JWT admin)")
+def delete_place(place_id: str, _=Depends(security.admin_user)):
+    """Tempat dihapus dari katalog dan dari semua template (template yang jadi kosong ikut terhapus).
+    Itinerary pengguna yang sudah memuat tempat ini tetap bisa dibuka; `needs_refresh` menjadi true dan
+    tempatnya hilang dari jadwal saat itinerary diubah atau dihitung ulang."""
+    with db.conn() as c:
+        if c.execute("DELETE FROM places WHERE id=?", (place_id,)).rowcount == 0:
+            raise AppError(404, "NOT_FOUND", "Tempat tidak ditemukan.")
+        for t in c.execute("SELECT id, place_ids FROM templates").fetchall():
+            ids = json.loads(t["place_ids"])
+            if place_id in ids:
+                rest = [i for i in ids if i != place_id]
+                if rest:
+                    c.execute("UPDATE templates SET place_ids=? WHERE id=?", (json.dumps(rest), t["id"]))
+                else:
+                    c.execute("DELETE FROM templates WHERE id=?", (t["id"],))
+    services.forget_photo(place_id)
+    return Response(status_code=204)
+
+
 # ================= route & weather =================
 class Point(BaseModel):
     lat: float = Field(ge=-90, le=90, examples=[-6.8655593])
@@ -728,8 +748,11 @@ def patch_template(tid: str, b: TemplatePatch, _=Depends(security.admin_user)):
         return _template_out(c.execute("SELECT * FROM templates WHERE id=?", (tid,)).fetchone(), db.all_places(c))
 
 
-@r.delete("/admin/templates/{tid}", status_code=204, tags=["admin"], summary="Hapus template (JWT admin)")
+@r.delete("/admin/templates/{tid}", status_code=204, tags=["admin"],
+          summary="Hapus template, termasuk yang dibagikan pengguna (JWT admin)")
 def delete_template(tid: str, _=Depends(security.admin_user)):
+    """Untuk moderasi: template mitra maupun template yang dirilis pengguna lewat /itineraries/{id}/share.
+    Itinerary asal pengguna tidak ikut terhapus."""
     with db.conn() as c:
         if c.execute("DELETE FROM templates WHERE id=?", (tid,)).rowcount == 0:
             raise AppError(404, "NOT_FOUND", "Template tidak ditemukan.")

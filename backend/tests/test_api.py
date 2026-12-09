@@ -508,3 +508,32 @@ def test_migration_adds_business_columns(tmp_path, monkeypatch):
     assert {"title", "description"} <= {r[1] for r in con.execute("PRAGMA table_info(templates)")}
     assert {"promoted", "promo_label", "description"} <= {r[1] for r in con.execute("PRAGMA table_info(places)")}
     assert con.execute("SELECT name FROM sqlite_master WHERE name='api_usage'").fetchone()
+
+
+def test_admin_delete_place_and_released_template(c):
+    adm, h = login(c, "admin@jr.test", "adminpass123"), user(c, "del@b.co")
+    body = {"id": "tempat-hapus", "name": "Tempat Hapus", "lat": -6.9, "lon": 107.6, "region_code": "32.73.02",
+            "category": "taman", "default_visit_min": 30, "outdoor": True,
+            "opening_hours": {d: ["06:00", "21:00"] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}}
+    assert c.post("/api/places", headers=adm, json=body).status_code == 201
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["tempat-hapus", "gedung-sate"], "start_point": START,
+                "start_date": next_weekday(1), "days": 1}).json()
+    c.patch(f"/api/itineraries/{it['id']}", headers=h, json={"status": "selesai"})
+    t = c.post(f"/api/itineraries/{it['id']}/share", headers=h).json()  # template rilisan pengguna
+    solo = c.post("/api/admin/templates", headers=adm, json={"title": "Satu tempat", "days": 1,
+                  "place_ids": ["tempat-hapus"]}).json()
+    # edit tempat (admin) dan larangan untuk pengguna biasa
+    assert c.patch("/api/places/tempat-hapus", headers=adm, json={"name": "Tempat Baru"}).json()["name"] == "Tempat Baru"
+    assert c.delete("/api/places/tempat-hapus", headers=h).status_code == 403
+    assert c.delete("/api/places/tempat-hapus", headers=adm).status_code == 204
+    assert c.get("/api/places/tempat-hapus").status_code == 404
+    assert c.delete("/api/places/tempat-hapus", headers=adm).status_code == 404
+    tpls = {x["id"]: x for x in c.get("/api/templates?limit=100").json()["data"]}
+    assert tpls[t["id"]]["place_ids"] == ["gedung-sate"] and solo["id"] not in tpls  # yang kosong ikut terhapus
+    j = c.get(f"/api/itineraries/{it['id']}", headers=h).json()
+    assert j["needs_refresh"] is True  # itinerary pengguna tetap bisa dibuka
+    # hapus template rilisan pengguna
+    assert c.delete(f"/api/admin/templates/{t['id']}", headers=h).status_code == 403
+    assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 204
+    assert t["id"] not in {x["id"] for x in c.get("/api/templates?limit=100").json()["data"]}
+    assert c.get(f"/api/itineraries/{it['id']}", headers=h).status_code == 200

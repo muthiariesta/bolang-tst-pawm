@@ -182,3 +182,9 @@ def cached_photo(place_id: str, url: str):
         f.write(data)
     os.replace(path + ".tmp", path)
     return path, mime
+
+
+def forget_photo(place_id: str):
+    """Hapus foto tersimpan milik tempat yang dihapus dari katalog."""
+    for old in glob.glob(os.path.join(_photo_dir(), f"{place_id}-*")):
+        os.remove(old)
