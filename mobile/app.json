@@ -4,7 +4,7 @@
     "slug": "bolang",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/Bolang-AppIcon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F4F8F6",
     "ios": {
@@ -16,7 +16,7 @@
       "versionCode": 1,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "backgroundColor": "#CFE9DC",
+        "backgroundColor": "#176B4D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
