@@ -20,7 +20,11 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -44,6 +48,11 @@
           "locationWhenInUsePermission": "Bolang memakai lokasimu untuk menghitung jarak ke tempat wisata dan kuliner. Lokasi tidak dikirim ke server."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "31e58bff-2256-4e2d-9ec8-3fdeb12216ea"
+      }
+    }
   }
 }
