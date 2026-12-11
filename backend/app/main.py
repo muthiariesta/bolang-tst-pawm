@@ -647,28 +647,29 @@ def share_itinerary(iid: str, user=Depends(security.current_user)):
         if row["status"] != "selesai":
             raise AppError(400, "NOT_FINISHED", "Hanya itinerary berstatus selesai yang bisa dibagikan.")
         existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
+        plan, params = json.loads(row["plan"]), json.loads(row["params"])
+        meals = _template_meals(plan, params, json.loads(row["meals"] or "[]"))
         if not existing:
-            plan, params = json.loads(row["plan"]), json.loads(row["params"])
             ids = [s["place_snapshot"]["id"] for d in plan["day_plans"] for s in d["stops"]
                    if not s["place_snapshot"].get("source")]  # stop kuliner Xplore disimpan terpisah (meals)
-            meals = _template_meals(plan, params, json.loads(row["meals"] or "[]"))
             c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at,meals)"
                       " VALUES(?,?,?,?,?,?,?,?)",
                       (uuid.uuid4().hex[:12], iid, params["days"], json.dumps(ids), 0, None, db.now(), json.dumps(meals)))
-            existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
+        elif meals and not json.loads(existing["meals"] or "[]"):
+            # template yang dibagikan sebelum kolom meals ada: bagikan ulang untuk menambahkan tempat makannya
+            c.execute("UPDATE templates SET meals=? WHERE id=?", (json.dumps(meals), existing["id"]))
+        existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
         return _template_out(existing, db.all_places(c))
 
 
 # ================= templates =================
 def _template_meals(plan: dict, params: dict, meals: list) -> list:
-    """Tempat makan Bandung Xplore yang terjadwal di itinerary, untuk template: tanpa tanggal (diganti hari ke-),
-    tanpa data pribadi. Aplikasi menambahkannya lagi lewat POST /itineraries/{id}/meals saat template dipakai."""
-    scheduled = {s["place_snapshot"].get("meal_id") for d in plan["day_plans"] for s in d["stops"]}
+    """Semua tempat makan Bandung Xplore di itinerary (terjadwal maupun tidak), untuk template: tanpa tanggal
+    (diganti hari ke-), tanpa data pribadi. Aplikasi menambahkannya lagi lewat POST /itineraries/{id}/meals saat
+    template dipakai, dan jadwalnya dipilih ulang dari jam buka tempat makan."""
     first = Date.fromisoformat(params["start_date"])
     out = []
     for m in meals:
-        if m["id"] not in scheduled:
-            continue
         p = m.get("place") or {}
         out.append({"xplore_id": m["xplore_id"], "name": p.get("name"), "food_type": p.get("food_type"),
                     "day": (Date.fromisoformat(m["date"]) - first).days + 1, "after_place_id": m.get("after_place_id"),

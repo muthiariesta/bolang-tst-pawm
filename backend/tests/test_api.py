@@ -338,6 +338,25 @@ def test_meal_from_xplore(c, monkeypatch):
     assert t["meals"][0] == {"xplore_id": 21, "name": "Pasar Cihapit", "food_type": "Makanan berat", "day": 1,
                              "after_place_id": first, "visit_min": 45}
     assert c.get("/api/templates?limit=100").json()["data"][0]["meals"][0]["xplore_id"] == 21
+    # tempat makan yang tidak terjadwal tetap ikut (aplikasi menjadwalkan ulang saat template dipakai)
+    assert [m["xplore_id"] for m in t["meals"]] == [21, 22]
+
+
+def test_reshare_adds_meals_to_old_template(c):
+    from app import db
+    h = user(c, "reshare@b.co")
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate"], "start_point": START,
+                "start_date": next_weekday(2), "days": 1}).json()
+    url = f"/api/itineraries/{it['id']}"
+    c.patch(url, headers=h, json={"status": "selesai"})
+    t = c.post(url + "/share", headers=h).json()
+    assert t["meals"] == []
+    hours = {d: ["07:00", "20:00"] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
+    meal = {"xplore_id": 31, "name": "Kopi Sate", "lat": -6.902, "lon": 107.618, "food_type": "Kafe",
+            "opening_hours": hours, "default_visit_min": 40}
+    c.post(url + "/meals", headers=h, json={"place": meal})
+    t2 = c.post(url + "/share", headers=h).json()  # bagikan ulang
+    assert t2["id"] == t["id"] and [m["xplore_id"] for m in t2["meals"]] == [31]
 
 
 def test_migration_adds_meals_column(tmp_path, monkeypatch):
