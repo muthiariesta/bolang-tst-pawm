@@ -1,4 +1,3 @@
-// Nama rute di satu tempat agar tidak salah ketik saat navigate().
 export const ROUTES = {
   ONBOARDING: 'Onboarding',
   MAIN: 'Main',
@@ -8,6 +7,10 @@ export const ROUTES = {
   RENCANA: 'Rencana',
   TEMPLATE: 'Template',
   PROFIL: 'Profil',
+  // tab mode Agen
+  AGEN_PESANAN: 'AgenPesanan',
+  AGEN_RIWAYAT: 'AgenRiwayat',
+  AGEN_PROFIL: 'AgenProfil',
   // stack
   DETAIL_TEMPAT: 'DetailTempat',
   DETAIL_KULINER: 'DetailKuliner',
@@ -16,8 +19,11 @@ export const ROUTES = {
   DETAIL_ITINERARY: 'DetailItinerary',
   USULAN_PENGGANTI: 'UsulanPengganti',
   PILIH_AGEN: 'PilihAgen',
+  PESAN_AGEN: 'PesanAgen',
+  AJUKAN_AGEN: 'AjukanAgen',
+  AGEN_DETAIL_PESANAN: 'AgenDetailPesanan',
   ADMIN_TAMBAH_TEMPAT: 'AdminTambahTempat',
-  ADMIN_TAMBAH_AGEN: 'AdminTambahAgen',
   ADMIN_DETAIL_AGEN: 'AdminDetailAgen',
+  ADMIN_DETAIL_PENGAJUAN: 'AdminDetailPengajuan',
   TENTANG: 'Tentang',
 };

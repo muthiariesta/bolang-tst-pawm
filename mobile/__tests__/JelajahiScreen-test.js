@@ -1,13 +1,9 @@
-// Layar Jelajahi (Figma 23): tempat + kuliner dalam satu daftar, chip & pop-up kategori,
-// carousel pengumuman, jarak dari posisi pengguna, kuliner membuka Detail Kuliner.
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import JelajahiScreen from '../src/screens/JelajahiScreen';
 import { ROUTES } from '../src/navigation/routes';
-import { INVITE } from '../src/utils/greeting';
 
 const mockPlan = { selected: [], isSelected: (id) => mockPlan.selected.includes(id), toggle: jest.fn(), isFoodSelected: () => false, toggleFood: jest.fn(), count: 0 };
-// Posisi pengguna tepat di Curug Malela → jaraknya 0 m
 const mockLocation = {
   isLive: true,
   origin: { lat: -6.9, lon: 107.4 },
@@ -18,6 +14,8 @@ const mockLocation = {
 
 jest.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: { name: 'Sari' } }) }));
 jest.mock('../src/context/PlanContext', () => ({ usePlan: () => mockPlan }));
+jest.mock('../src/context/DialogContext', () => ({ useDialog: () => ({ alert: jest.fn() }) }));
+jest.mock('../src/context/ToastContext', () => ({ useToast: () => ({ show: jest.fn() }), planToast: () => ({}) }));
 jest.mock('../src/context/LocationContext', () => ({ useLocation: () => mockLocation }));
 jest.mock('../src/services/ApiService', () => ({
   getPlaces: jest.fn(async () => ({
@@ -34,7 +32,6 @@ jest.mock('../src/services/ApiService', () => ({
   getNearbyFood: jest.fn(async () => [{ id: 21, name: 'Pasar Cihapit', cuisine: 'Makanan berat', distance_m: 811, open_now: true, closes_at: '16:00', lat: -6.9, lon: 107.41 }]),
 }));
 
-// Render pertama memuat banyak modul (SVG, peta, modal) sehingga bisa lebih dari 5 detik di Windows
 jest.setTimeout(30000);
 
 const navigation = { navigate: jest.fn() };
@@ -50,12 +47,12 @@ beforeEach(() => navigation.navigate.mockClear());
 
 const has = (text) => screen.queryAllByText(text).length > 0;
 
-test('judul Jelajahi lalu sapaan Halo, <nama> dan ajakan', async () => {
+test('judul Jelajahi lalu sapaan Halo, <nama> dan cara menambah tempat', async () => {
   renderScreen();
   await waitFor(() => expect(has('Pasar Cihapit')).toBe(true));
   expect(screen.getByText('Jelajahi')).toBeTruthy();
   expect(screen.getByText('Halo, Sari')).toBeTruthy();
-  expect(screen.getByText(INVITE)).toBeTruthy();
+  expect(screen.getByText('Ketuk tempat untuk melihat detail dan menambahkannya ke rencana.')).toBeTruthy();
   expect(screen.queryByText(/Bandung Raya|jarak dari posisimu|Selamat/)).toBeNull();
 });
 
@@ -98,11 +95,19 @@ test('jarak dihitung dari posisi pengguna, bukan dari server', async () => {
   expect(screen.queryByText(/811 m/)).toBeNull();
 });
 
-test('tombol + di kartu tempat memanggil plan.toggle', async () => {
+test('revisi: kartu tanpa tombol +, menambah ke rencana lewat halaman Detail', async () => {
   renderScreen();
   await waitFor(() => expect(has('Curug Malela')).toBe(true));
-  fireEvent.press(screen.getAllByLabelText('Tambah Curug Malela ke rencana')[0]);
-  expect(mockPlan.toggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'curug-malela' }));
+  expect(screen.queryAllByLabelText('Tambah Curug Malela ke rencana')).toHaveLength(0);
+  expect(screen.queryAllByLabelText('Tambah Pasar Cihapit ke rencana')).toHaveLength(0);
+});
+
+test('petunjuk ringkas ke Template membuka tab Template', async () => {
+  renderScreen();
+  await waitFor(() => expect(has('Curug Malela')).toBe(true));
+  expect(screen.getByText('Belum tahu mau ke mana?')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('template-hint'));
+  expect(navigation.navigate).toHaveBeenCalledWith(ROUTES.TEMPLATE);
 });
 
 test('kartu kuliner membuka halaman Detail Kuliner', async () => {
@@ -141,9 +146,3 @@ test('lonceng membuka carousel pengumuman, lalu detail acara dengan tombol kemba
   await waitFor(() => expect(screen.getByTestId('ann-carousel')).toBeTruthy());
 });
 
-test('tombol + di kartu kuliner memanggil plan.toggleFood', async () => {
-  renderScreen();
-  await waitFor(() => expect(has('Pasar Cihapit')).toBe(true));
-  fireEvent.press(screen.getAllByLabelText('Tambah Pasar Cihapit ke rencana')[0]);
-  expect(mockPlan.toggleFood).toHaveBeenCalledWith(expect.objectContaining({ id: 21 }));
-});

@@ -1,4 +1,3 @@
-// Fungsi validasi murni (pure function): input → objek error. Objek kosong {} = valid.
 import { RULES } from '../data/constants';
 import { diffDays } from './format';
 import { isValidTime, toMinutes } from './openingHours';
@@ -6,7 +5,6 @@ import { isInBandungRaya } from './geo';
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
-// Form Masuk / Daftar (mode: 'login' | 'daftar')
 export function validateAkun(values, mode = 'login') {
   const errors = {};
   if (mode === 'daftar' && !String(values.nama || '').trim()) {
@@ -21,9 +19,6 @@ export function validateAkun(values, mode = 'login') {
   return errors;
 }
 
-// Form Buat Itinerary (US-02)
-// maxHours & fill (hasil fillStatus) opsional: batas jam minimal RULES.minMaxHours, dan
-// tempat yang dipilih harus cukup mengisi batas jam itu (status 'kurang' ditolak).
 export function validateItinerary({ placeIds = [], startPoint, startDate, days, today, maxHours, fill }) {
   const errors = {};
   if (!placeIds.length) errors.places = 'Pilih minimal 1 tempat dari Katalog Tempat';
@@ -32,7 +27,6 @@ export function validateItinerary({ placeIds = [], startPoint, startDate, days, 
     errors.startDate = 'Pilih tanggal mulai';
   } else if (today) {
     const offset = diffDays(today, startDate);
-    // Boleh melewati jangkauan prakiraan cuaca (backend hanya menolak tanggal lampau); cuaca menyusul
     if (offset < 0) errors.startDate = 'Tanggal mulai tidak boleh di masa lalu';
     else if (offset > RULES.maxStartDays) errors.startDate = 'Tanggal mulai paling lambat 1 tahun ke depan';
   }
@@ -55,7 +49,6 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGION_RE = /^\d{2}\.\d{2}(\.\d{2})?$/; // kode Kemendagri: 32.73 atau 32.73.01
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Form Admin Tambah Tempat (aturan bisnis 9: koordinat, kode wilayah, kategori, jam buka, ruang terbuka wajib)
 export function validatePlace(values) {
   const errors = {};
   if (!String(values.name || '').trim()) errors.name = 'Nama tempat wajib diisi';
@@ -92,21 +85,49 @@ export function validatePlace(values) {
   return errors;
 }
 
-// Form Admin Tambah Agen Wisata (Figma 65). Harga & kapasitas berupa teks digit.
-export function validateAgent(values) {
+export function validateAgentApplication(values) {
   const errors = {};
   const services = values.services || [];
-  if (String(values.name || '').trim().length < 3) errors.name = 'Nama agen minimal 3 huruf';
+  if (String(values.name || '').trim().length < 3) errors.name = 'Nama usaha minimal 3 huruf';
   const phone = String(values.contact || '').replace(/[^\d+]/g, '');
-  if (!phone) errors.contact = 'Isi nomor WhatsApp agen';
+  if (!phone) errors.contact = 'Isi nomor WhatsApp usaha';
   else if (!/^(\+62|62|0)8\d{7,12}$/.test(phone)) errors.contact = 'Nomor WhatsApp tidak valid, mis. 0812-2345-6789';
   if (!services.length) errors.services = 'Pilih minimal satu layanan';
   const hasTransport = services.includes('transportasi');
   if (hasTransport && String(values.vehicleType || '').trim().length < 2) errors.vehicleType = 'Isi jenis kendaraan';
   const cap = Number(values.groupSize);
   if (hasTransport && (!Number.isInteger(cap) || cap < 1 || cap > 60)) errors.groupSize = 'Kapasitas 1–60 orang';
-  if (services.includes('pemandu') && !(Number(values.priceGuide) > 0)) errors.priceGuide = 'Isi harga pemandu';
-  if (hasTransport && !(Number(values.priceTransport) > 0)) errors.priceTransport = 'Isi harga transportasi';
+  if (services.includes('pemandu') && !(Number(values.priceGuide) > 0)) errors.priceGuide = 'Isi tarif pemandu';
+  if (hasTransport && !(Number(values.priceTransport) > 0)) errors.priceTransport = 'Isi tarif transportasi';
+  const min = Number(values.minHours);
+  if (!Number.isInteger(min) || min < 1 || min > 12) errors.minHours = 'Minimal jam 1–12 jam';
+  return errors;
+}
+
+export function validateOrder(values) {
+  const errors = {};
+  if (!values.itineraryId) errors.itineraryId = 'Pilih rencana perjalanan';
+  const people = Number(values.people);
+  if (!Number.isInteger(people) || people < 1 || people > 60) errors.people = 'Peserta 1–60 orang';
+  if (!/^([01]\d|2[0-3])[:.][0-5]\d$/.test(String(values.pickupTime || '').trim())) errors.pickupTime = 'Format jam 07.30';
+  if (String(values.pickupPoint || '').trim().length < 3) errors.pickupPoint = 'Isi titik jemput';
+  const phone = String(values.whatsapp || '').replace(/[^\d+]/g, '');
+  if (!phone) errors.whatsapp = 'Isi nomor WhatsApp kamu';
+  else if (!/^(\+62|62|0)8\d{7,12}$/.test(phone)) errors.whatsapp = 'Nomor WhatsApp tidak valid, mis. 0812-3456-7890';
+  if (String(values.note || '').length > 300) errors.note = 'Catatan maksimal 300 karakter';
+  return errors;
+}
+
+export function validatePayment(values) {
+  const errors = {};
+  const price = Number(values.agreedPrice);
+  if (!(price > 0)) errors.agreedPrice = 'Isi harga disepakati';
+  const received = Number(values.received || 0);
+  if (received < 0) errors.received = 'Jumlah tidak valid';
+  else if (price > 0 && received > price) errors.received = 'Melebihi harga disepakati';
+  if (values.status === 'lunas' && price > 0 && received !== price) errors.received = 'Status Lunas berarti jumlah diterima sama dengan harga';
+  if (values.status === 'dp' && !(received > 0)) errors.received = 'Isi jumlah DP yang diterima';
+  else if (values.status === 'dp' && price > 0 && received >= price) errors.received = 'DP harus kurang dari harga disepakati. Pilih Lunas bila sudah dibayar penuh';
   return errors;
 }
 
@@ -114,7 +135,6 @@ export function hasErrors(errors) {
   return Object.keys(errors).length > 0;
 }
 
-// 'Curug Cimahi' → 'curug-cimahi'
 export function slugify(text = '') {
   return String(text)
     .toLowerCase()

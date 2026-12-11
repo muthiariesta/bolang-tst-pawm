@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { CommonActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
@@ -9,19 +8,17 @@ import InfoNote from '../components/InfoNote';
 import StepList from '../components/StepList';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../context/PlanContext';
-import { createItinerary, addMeal } from '../services/ApiService';
-import { addDays } from '../utils/format';
-import { ROUTES } from '../navigation/routes';
+import { createItinerary, addMeal, getFoodDetail } from '../services/ApiService';
+import { mealRequest } from '../utils/mealPlacement';
+import { openItineraryFresh } from '../navigation/itineraryNav';
 import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 import useResponsive from '../hooks/useResponsive';
 
 const STEPS = ['Mengurutkan kunjungan', 'Memeriksa jam buka', 'Menghitung jarak dan waktu tempuh', 'Mengecek prakiraan cuaca'];
 
-// Figma 14 · Menyusun itinerary (loading). POST /itineraries dijalankan di sini.
-// params: { payload, placeCount, keepSelection?, replacesId?, foods? } (foods = tempat makan Xplore dari rencana)
 export default function MenyusunScreen({ navigation, route }) {
-  const { payload, placeCount, keepSelection, replacesId, foods = [] } = route.params;
+  const { payload, placeCount, keepSelection, foods = [] } = route.params;
   const { withAuth } = useAuth();
   const plan = usePlan();
   const insets = useSafeAreaInsets();
@@ -31,21 +28,15 @@ export default function MenyusunScreen({ navigation, route }) {
   const [attempt, setAttempt] = useState(0);
   const mounted = useRef(true);
 
-  // Tempat makan dari rencana dikirim satu per satu setelah itinerary dibuat (POST /itineraries/{id}/meals),
-  // dibagi bergiliran ke tiap hari. Bila satu gagal (mis. Xplore mati), itinerary tetap dipakai tanpa stop itu.
   const addFoods = async (itinerary) => {
     let current = itinerary;
+    const details = await Promise.all(foods.map((f) => (f.date ? null : getFoodDetail(f.xplore_id ?? f.id).catch(() => null))));
+    const mealsPerDay = {};
     for (let i = 0; i < foods.length; i += 1) {
-      // Dari itinerary lama (Usulan pengganti) tanggal, posisi & lama makan dipertahankan
-      const f = foods[i];
-      const meal = {
-        xplore_id: Number(f.xplore_id ?? f.id),
-        date: f.date || addDays(payload.start_date, i % (payload.days || 1)),
-        ...(f.after_place_id ? { after_place_id: f.after_place_id } : {}),
-        ...(f.visit_min ? { visit_min: f.visit_min } : {}),
-      };
+      const meal = mealRequest(foods[i], { day_start: payload.day_start, max_hours: payload.max_hours, ...current }, details[i], i, mealsPerDay);
       try {
         current = (await withAuth(addMeal, current.id, meal)) || current;
+        mealsPerDay[meal.date] = (mealsPerDay[meal.date] || 0) + 1;
       } catch {
         // lewati tempat makan ini
       }
@@ -67,14 +58,7 @@ export default function MenyusunScreen({ navigation, route }) {
         setActive(STEPS.length); // semua langkah selesai
         if (!keepSelection) plan.clear();
         doneTimer = setTimeout(() => {
-          // Ganti layar ini (dan itinerary lama jika ini hasil "Ganti stop") dengan detail itinerary baru
-          navigation.dispatch((state) => {
-            const routes = state.routes.filter(
-              (r) => r.key !== route.key && !(replacesId && r.name === ROUTES.DETAIL_ITINERARY && r.params?.id === replacesId),
-            );
-            const next = [...routes, { name: ROUTES.DETAIL_ITINERARY, params: { id: itinerary.id, itinerary } }];
-            return CommonActions.reset({ ...state, routes: next, index: next.length - 1 });
-          });
+          openItineraryFresh(navigation, itinerary);
         }, 450);
       })
       .catch((e) => {

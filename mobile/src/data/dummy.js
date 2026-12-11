@@ -1,5 +1,3 @@
-// Data contoh dengan struktur SAMA seperti respons Bolang API (lihat README backend).
-// Dipakai saat EXPO_PUBLIC_USE_DUMMY=true dan di unit test.
 import { buildOpeningHours } from '../utils/openingHours';
 import { addDays, toISODate } from '../utils/format';
 
@@ -118,8 +116,6 @@ export const DUMMY_STORIES = [
   { id: 's4', region_code: '32.04', title: 'Batu Cinta Situ Patenggang', summary: 'Kisah Ki Santang dan Dewi Rengganis yang saling mencari.' },
 ];
 
-// Tanggal acara dibuat relatif terhadap hari ini agar pengumuman selalu terlihat saat demo.
-// place_id opsional: acara yang berlangsung di tempat tertentu dari Katalog Tempat.
 const inDays = (n) => addDays(toISODate(), n);
 export const DUMMY_EVENTS = [
   { id: 'e1', region_code: '32.73', place_id: 'gedung-sate', title: 'Gelar Budaya Sunda di Gedung Sate', date: inDays(0), time: '19:00', summary: 'Pentas degung, jaipongan, dan wayang golek di halaman Gedung Sate.' },
@@ -135,14 +131,56 @@ export const DUMMY_FOOD = [
   { id: 'f2', name: 'Kopi Armor Dago', cuisine: 'Kafe', distance_m: 3200, open_now: true, lat: -6.857, lon: 107.632 },
   { id: 'f3', name: 'Batagor Riri', cuisine: 'Jajanan', distance_m: 1500, open_now: false, lat: -6.917, lon: 107.613 },
   { id: 'f4', name: 'Mie Kocok Mang Dadeng', cuisine: 'Mi', distance_m: 2100, open_now: true, lat: -6.910, lon: 107.623 },
+  { id: 25, name: 'Braga Culinary Night', cuisine: 'Sentra kuliner', distance_m: 600, open_now: true, halal: false, price_level: 2, lat: -6.916, lon: 107.6093 },
 ];
+
+export const DUMMY_FOOD_DETAILS = {
+  f4: {
+    id: 'f4', name: 'Mie Kocok Mang Dadeng', category: 'kuliner', description: 'Mie kocok kaki sapi legendaris, tempat makan beratap.',
+    address: 'Jl. Banceuy, Sumur Bandung', lat: -6.91, lon: 107.623, open_time: '09:00', close_time: '21:00', closed_days: [],
+    parking: { type: 'sedang', capacity: 20, vehicle: 'motor' }, rain_friendly: true, halal: true, avg_visit_minutes: 45,
+    ticket_price: 0, food_type: 'makanan_berat', price_level: 1, signature_menu: ['mie kocok'], is_open_now: true, is_peak_now: false,
+    peak_hint: 'ramai pukul 12.00-13.00', photo: null,
+  },
+  25: {
+    id: 25, slug: 'braga-culinary-night', name: 'Braga Culinary Night', category: 'kuliner',
+    description: 'Pasar kuliner malam di Braga, menu campuran (tidak semua halal).', address: 'Jl. Braga, Sumur Bandung',
+    lat: -6.916, lon: 107.6093, open_time: '17:00', close_time: '23:59', closed_days: [0, 1, 2, 3],
+    peak_hours: { weekday: [['18:30', '21:00']], weekend: [['18:00', '23:00']] },
+    parking: { type: 'terbatas', capacity: 60, vehicle: 'motor' },
+    rain_friendly: false, halal: false, avg_visit_minutes: 90, ticket_price: 0, food_type: 'sentra_kuliner', price_level: 2,
+    signature_menu: ['sate', 'kopi', 'aneka jajanan'], corridor_slug: 'asia-afrika-braga',
+    is_open_now: true, is_peak_now: true, open_late: true, zone: 'kota', peak_hint: 'sedang jam ramai sampai 21.00',
+    photo: null,
+  },
+};
 
 export const DUMMY_USER = { id: 'u-demo', name: 'Sari Wulandari', email: 'demo@bolang.id', role: 'admin' };
 export const DUMMY_PASSWORD = 'bolang2026';
 
-// Agen mitra, bentuk sama dengan GET /admin/agents. Nomor WhatsApp hanya contoh (bukan nomor asli).
+export const DUMMY_EXTRA_USERS = [
+  { id: 'u-wisata', name: 'Rizky Pratama', email: 'wisata@bolang.id', role: 'user', agent_id: null },
+  { id: 'u-agen', name: 'Dewi Anggraini', email: 'agen@bolang.id', role: 'user', agent_id: 'agt_sora' },
+];
+
 export const DUMMY_AGENTS = [
-  { id: 'agt_sora', name: 'Sora Trip Bandung', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 4, price_guide_per_day: 250000, price_transport: 450000, whatsapp: '6280000000001' },
-  { id: 'agt_parahyangan', name: 'Parahyangan Jelajah', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 4, price_guide_per_day: 300000, price_transport: 450000, whatsapp: '6280000000002' },
-  { id: 'agt_ciwidey', name: 'Kawan Ciwidey Tour', services: ['pemandu', 'transportasi'], vehicle: 'Elf', capacity: 6, price_guide_per_day: 400000, price_transport: 750000, whatsapp: '6280000000003' },
+  { id: 'agt_sora', user_id: 'u-agen', name: 'Sora Trip Bandung', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 6, price_guide_per_hour: 30000, price_transport_per_hour: 50000, min_hours: 4, whatsapp: '6280000000001' },
+  { id: 'agt_parahyangan', user_id: null, name: 'Parahyangan Jelajah', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 7, price_guide_per_hour: 35000, price_transport_per_hour: 55000, min_hours: 4, whatsapp: '6280000000002' },
+  { id: 'agt_ciwidey', user_id: null, name: 'Kawan Ciwidey Tour', services: ['pemandu', 'transportasi'], vehicle: 'Elf', capacity: 12, price_guide_per_hour: 40000, price_transport_per_hour: 80000, min_hours: 5, whatsapp: '6280000000003' },
+  { id: 'agt_lembang', user_id: null, name: 'Lembang Bersama', services: ['pemandu'], vehicle: null, capacity: null, price_guide_per_hour: 25000, price_transport_per_hour: null, min_hours: 3, whatsapp: '6280000000004' },
+];
+
+export const DUMMY_APPLICATIONS = [
+  {
+    id: 'ap_1',
+    user_id: 'u-calon',
+    status: 'ditinjau',
+    data: { name: 'Bandung Lestari Trip', whatsapp: '6281223456789', services: ['pemandu', 'transportasi'], vehicle: 'Mobil', capacity: 6, price_guide_per_hour: 30000, price_transport_per_hour: 50000, min_hours: 4 },
+    created_at: '2026-12-11T09:00:00+07:00',
+    reject_reason: null,
+    agent_id: null,
+    reviewed_at: null,
+    email: 'nadia.p@email.com',
+    user_name: 'Nadia Putri',
+  },
 ];

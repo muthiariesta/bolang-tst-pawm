@@ -7,11 +7,7 @@ import { FONTS } from '../theme/typography';
 import { SHADOW } from '../theme/spacing';
 import { MIN_TOUCH } from '../theme/layout';
 
-// Komponen Figma "Nav/BottomBar-FAB": 4 tab + tombol bulat "+" di tengah (Buat Itinerary).
-// Dipakai sebagai `tabBar` Bottom Tab Navigator. Badge di FAB = jumlah tempat terpilih.
-//   <Tab.Navigator tabBar={(props) => <FabTabBar {...props} icons={...} onFabPress={...} fabBadge={count} />}>
-// fabOpen (khusus admin, Figma 64): tombol berubah jadi × dengan label "Tutup" saat menu pilihan terbuka.
-export default function FabTabBar({ state, descriptors, navigation, icons, onFabPress, fabBadge, fabLabel = 'Buat itinerary', fabOpen = false }) {
+export default function FabTabBar({ state, descriptors, navigation, icons, onFabPress, fabBadge, fabLabel = 'Buat itinerary', fabOpen = false, fab = true }) {
   const insets = useSafeAreaInsets();
   const routes = state.routes;
   const half = Math.ceil(routes.length / 2);
@@ -41,6 +37,9 @@ export default function FabTabBar({ state, descriptors, navigation, icons, onFab
     );
   };
 
+  if (!fab) {
+    return <View style={[styles.bar, styles.barPlain, { paddingBottom: Math.max(insets.bottom, 8) }]}>{routes.map((r, i) => renderTab(r, i))}</View>;
+  }
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {routes.slice(0, half).map((r, i) => renderTab(r, i))}
@@ -71,6 +70,7 @@ const FAB = 60;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: COLORS.card, paddingTop: 8, ...SHADOW.nav },
+  barPlain: { paddingTop: 10 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: MIN_TOUCH + 4 },
   label: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 14 },
   fabSlot: { width: FAB + 24, alignItems: 'center' },

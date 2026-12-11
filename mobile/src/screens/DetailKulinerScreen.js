@@ -8,8 +8,8 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import GradientScrim from '../components/GradientScrim';
 import Icon from '../components/Icon';
+import IconBox from '../components/IconBox';
 import IconButton from '../components/IconButton';
-import InfoNote from '../components/InfoNote';
 import ListRowCard from '../components/ListRowCard';
 import InteractiveMap from '../components/InteractiveMap';
 import StatTile from '../components/StatTile';
@@ -19,47 +19,50 @@ import useResponsive from '../hooks/useResponsive';
 import { useLocation } from '../context/LocationContext';
 import { usePlan } from '../context/PlanContext';
 import { useToast, planToast } from '../context/ToastContext';
-import { getPlaces } from '../services/ApiService';
+import { getFoodDetail, getPlaces } from '../services/ApiService';
 import { getFoodImage, getFoodFallbackImage } from '../data/placeImages';
-import { foodStatusLabel } from '../utils/explore';
 import { formatDistance } from '../utils/format';
+import { aboutText, hoursSummary, mergeFood, priceLabel, priceRange, signatureMenu, statusBadges, ticketLabel, visitMinutes, visitTips } from '../utils/food';
 import { haversineKm } from '../utils/geo';
 import { ROUTES } from '../navigation/routes';
 import { COLORS, CONTEXT_TONE } from '../theme/colors';
 import { RADIUS, SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 
-// Detail Kuliner: halaman penuh untuk kuliner dari Bandung Xplore, bentuknya sama dengan Detail Tempat.
-//   Ringkasan : status buka, jarak dari posisimu, tingkat harga, info dari mitra, tempat wisata terdekat
-//   Peta   : peta lokasi kuliner (dan posisimu bila izin lokasi aktif)
-// Field opsional (address, area, description, signature_menu, peak_hint) tampil bila dikirim backend.
-// Seperti Detail Tempat: tombol rute bulat di tepi lembar, dan tombol bawah "Tambah ke rencana"
-// (tempat makan ikut ke itinerary) yang berubah jadi "Lihat rencana" setelah dipilih.
 const TABS = [
   { key: 'ringkasan', label: 'Ringkasan' },
   { key: 'peta', label: 'Peta' },
 ];
 const NEARBY_KM = 5;
+const FOOD_TYPE_LABEL = { makanan_berat: 'Makanan berat', jajanan: 'Jajanan', kafe: 'Kafe', oleh_oleh: 'Oleh-oleh', sentra_kuliner: 'Sentra kuliner' };
 
-// Bandung Xplore hanya mengirim price_level 1-4 (tanpa nominal Rupiah), jadi ditampilkan sebagai kata.
-const PRICE_LABELS = ['Murah', 'Sedang', 'Agak mahal', 'Mahal'];
-export function priceLabel(level) {
-  const n = Number(level);
-  if (!n) return '–';
-  return PRICE_LABELS[Math.min(Math.max(Math.round(n), 1), 4) - 1];
+export { priceLabel }; // dipakai tes & layar lain
+
+function TipRow({ tip, last }) {
+  return (
+    <View style={[styles.tip, last ? null : styles.tipDivider]}>
+      <IconBox name={tip.icon} tone={tip.tone} size={34} iconSize={18} radius={17} />
+      <AppText variant="bodySm" style={styles.flex}>
+        {tip.text}
+      </AppText>
+    </View>
+  );
 }
 
 export default function DetailKulinerScreen({ navigation, route }) {
-  const { food } = route.params;
+  const { food: summary } = route.params;
+  // Detail Bandung Xplore; bila gagal dimuat, layar tetap memakai ringkasan yang sudah ada
+  const detail = useApi(() => getFoodDetail(summary.id), [summary.id]);
+  const food = useMemo(() => mergeFood(summary, detail.data), [summary, detail.data]);
   const insets = useSafeAreaInsets();
   const { width, gutter, isWide } = useResponsive();
   const location = useLocation();
   const plan = usePlan();
   const toast = useToast();
-  const selected = plan.isFoodSelected(food.id);
+  const selected = plan.isFoodSelected(summary.id);
   const addToPlan = () => {
-    plan.toggleFood(food);
-    toast.show(planToast(food, true, plan.count + 1));
+    plan.toggleFood(summary);
+    toast.show(planToast(summary, true, plan.count + 1));
   };
   const [tab, setTab] = useState('ringkasan');
   const [imgFailed, setImgFailed] = useState(false);
@@ -68,7 +71,14 @@ export default function DetailKulinerScreen({ navigation, route }) {
   const hasCoord = food.lat != null && food.lon != null;
   const point = hasCoord ? { lat: Number(food.lat), lon: Number(food.lon) } : null;
   const distanceM = hasCoord ? location.distanceTo(point) : food.distance_m;
-  const status = foodStatusLabel(food);
+  const hours = hoursSummary(food);
+  const visit = visitMinutes(food);
+  const ticket = ticketLabel(food);
+  const tips = visitTips(food);
+  const menu = signatureMenu(food);
+  const about = aboutText(food);
+  const badges = statusBadges(food);
+  const cuisine = food.cuisine || FOOD_TYPE_LABEL[food.food_type] || null;
   const heroHeight = Math.min(Math.max(width * (isWide ? 0.45 : 0.85), 280), 420);
 
   const nearbyPlaces = useMemo(() => {
@@ -88,34 +98,62 @@ export default function DetailKulinerScreen({ navigation, route }) {
   const ringkasan = (
     <>
       <View style={styles.statWide}>
-        <StatTile icon="time-outline" tone={food.open_now === false ? 'red' : 'green'} value={status || 'Jam buka belum tersedia'} label="Status hari ini" />
+        <StatTile icon="time-outline" tone={hours.tone === 'red' ? 'red' : 'green'} value={hours.value} label={hours.label} testID="stat-hours" />
       </View>
       <View style={styles.stats}>
-        <StatTile icon="map-marker-distance" iconSet="mci" tone="blue" value={distanceM != null ? formatDistance(distanceM) : '–'} label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'}
+        <StatTile
+          icon="map-marker-distance"
+          iconSet="mci"
+          tone="blue"
+          value={distanceM != null ? formatDistance(distanceM) : '–'}
+          label={location.isLive ? 'Dari posisimu' : 'Dari Alun-Alun'}
           // belum memakai lokasi: ketuk untuk minta izin lokasi
           onPress={location.isLive ? undefined : () => location.ask('jarak')}
           accessibilityHint="Ketuk untuk memakai lokasimu"
           testID="stat-distance"
         />
-        <StatTile icon="wallet-outline" tone="amber" value={priceLabel(food.price_level)} label="Tingkat harga" />
+        <StatTile icon="cash-outline" tone="amber" value={priceLabel(food.price_level)} label={priceRange(food.price_level) || 'Tingkat harga'} testID="stat-price" />
       </View>
+      {/* Figma: kotak Lama kunjungan (avg_visit_minutes) dan Tiket masuk (ticket_price, 0 = Gratis) */}
+      {visit || ticket ? (
+        <View style={styles.stats}>
+          {visit ? <StatTile icon="hourglass-outline" tone="purple" value={`${visit} mnt`} label="Lama kunjungan" testID="stat-visit" /> : null}
+          {ticket ? <StatTile icon="wallet-outline" tone="amber" value={ticket} label="Tiket masuk" testID="stat-ticket" /> : null}
+        </View>
+      ) : null}
 
-      {food.signature_menu?.length ? (
+      {tips.length ? (
+        <View style={styles.tipsCard} testID="food-tips">
+          <View style={styles.tipsHead}>
+            <IconBox name="bulb-outline" tone="green" size={40} iconSize={22} radius={12} />
+            <AppText variant="h3" color="primaryDark">
+              Info sebelum datang
+            </AppText>
+          </View>
+          <View style={styles.tipsList}>
+            {tips.map((t, i) => (
+              <TipRow key={t.key} tip={t} last={i === tips.length - 1} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {menu.length ? (
         <>
           <AppText variant="h3">Menu andalan</AppText>
           <View style={styles.chips}>
-            {food.signature_menu.map((m) => (
-              <Badge key={m} label={m} tone="green" icon="restaurant-outline" />
+            {menu.map((m) => (
+              <Badge key={m} label={m} tone="green" />
             ))}
           </View>
         </>
       ) : null}
 
-      {food.peak_hint ? (
-        <InfoNote tone="neutral" icon="people-outline">
-          {food.peak_hint}
-        </InfoNote>
-      ) : null}
+      {/* Sama dengan "Tentang tempat" di Detail Tempat: description + alamat dari Bandung Xplore */}
+      <AppText variant="h3">Tentang tempat</AppText>
+      <AppText variant="body" color="textSecondary" testID="food-about">
+        {about || (detail.loading ? 'Memuat deskripsi...' : 'Belum ada deskripsi untuk tempat ini.')}
+      </AppText>
 
       {nearbyPlaces.length ? (
         <>
@@ -126,7 +164,7 @@ export default function DetailKulinerScreen({ navigation, route }) {
                 key={place.id}
                 place={place}
                 title={place.name}
-                meta={`${formatDistance(km * 1000)} dari ${food.name}`}
+                meta={`${formatDistance(km * 1000)} dari tempat ini`}
                 metaIcon="location-outline"
                 onPress={() => navigation.push(ROUTES.DETAIL_TEMPAT, { placeId: place.id, place })}
               />
@@ -134,7 +172,6 @@ export default function DetailKulinerScreen({ navigation, route }) {
           </View>
         </>
       ) : null}
-
     </>
   );
 
@@ -172,8 +209,10 @@ export default function DetailKulinerScreen({ navigation, route }) {
           <View style={[styles.heroText, { left: gutter, right: gutter + 70 }]}>
             <View style={styles.badges}>
               <Badge label="Kuliner" tone={CONTEXT_TONE.kuliner} icon="restaurant-outline" />
-              {food.cuisine ? <Badge label={food.cuisine} tone="neutral" /> : null}
-              {food.halal ? <Badge label="Halal" tone="green" /> : null}
+              {cuisine ? <Badge label={cuisine} tone="neutral" /> : null}
+              {badges.map((b) => (
+                <Badge key={b.key} label={b.label} tone={b.tone} />
+              ))}
             </View>
             <AppText variant="h1" color="white" style={styles.title}>
               {food.name}
@@ -181,7 +220,7 @@ export default function DetailKulinerScreen({ navigation, route }) {
             <View style={styles.loc}>
               <Icon name="map-marker-outline" set="mci" size={16} color={COLORS.white} />
               <AppText variant="bodySm" color="white" numberOfLines={1} style={styles.flex}>
-                {[food.area || 'Bandung Raya', distanceM != null ? `${formatDistance(distanceM)} dari ${location.originLabel}` : null].filter(Boolean).join(' · ')}
+                {[food.address || food.area || 'Bandung Raya', distanceM != null ? `${formatDistance(distanceM)} dari ${location.originLabel}` : null].filter(Boolean).join(' · ')}
               </AppText>
             </View>
           </View>
@@ -206,10 +245,10 @@ export default function DetailKulinerScreen({ navigation, route }) {
         <View style={styles.ctaInner}>
           <View style={styles.flex}>
             <AppText variant="caption" color="muted">
-              {status ? 'Status' : 'Jarak'}
+              Hari ini
             </AppText>
-            <AppText variant="h3" numberOfLines={1}>
-              {status || (distanceM != null ? formatDistance(distanceM) : '–')}
+            <AppText variant="h3" numberOfLines={1} testID="food-today">
+              {hours.short}
             </AppText>
           </View>
           {selected ? (
@@ -235,6 +274,11 @@ const styles = StyleSheet.create({
   sheet: { marginTop: -32, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, backgroundColor: COLORS.background, paddingTop: 22, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MAX_WIDTH.form, gap: 14 },
   statWide: { flexDirection: 'row' },
+  tipsCard: { backgroundColor: COLORS.primarySoft, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.primaryTint, padding: 14, gap: 12 },
+  tipsHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tipsList: { backgroundColor: COLORS.card, borderRadius: RADIUS.md, paddingHorizontal: 12 },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  tipDivider: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
   stats: { flexDirection: 'row', gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   list: { gap: 10 },

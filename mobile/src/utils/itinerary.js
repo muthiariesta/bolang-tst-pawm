@@ -52,6 +52,21 @@ export function templateTitle(template, byId = {}) {
   return titleFromNames(names, 'Template perjalanan');
 }
 
+// Tempat makan Bandung Xplore di template (field `meals`, tersedia setelah backend menyimpannya)
+const FOOD_TYPE_LABEL = { makanan_berat: 'Makanan berat', jajanan: 'Jajanan', kafe: 'Kafe', oleh_oleh: 'Oleh-oleh', sentra_kuliner: 'Sentra kuliner' };
+export function templateFoods(template) {
+  return (template?.meals || [])
+    .filter((m) => m?.xplore_id != null)
+    .map((m) => ({
+      id: m.xplore_id,
+      xplore_id: m.xplore_id,
+      name: m.name || 'Tempat makan',
+      cuisine: FOOD_TYPE_LABEL[m.food_type] || m.food_type || null,
+      ...(m.visit_min ? { visit_min_hint: m.visit_min } : {}),
+      source: 'bandung-xplore',
+    }));
+}
+
 // 'draft' | 'selesai' | 'refresh'
 export function statusOf(itinerary) {
   if (itinerary?.needs_refresh) return 'refresh';

@@ -10,8 +10,6 @@ import { COLORS } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
 import useResponsive from '../hooks/useResponsive';
 
-// Figma 01 · Onboarding — versi ringkas: ilustrasi besar, judul, satu ajakan.
-// Animasi memakai Animated bawaan React Native (tanpa library tambahan, useNativeDriver).
 export default function OnboardingScreen({ navigation }) {
   const { completeOnboarding } = useAuth();
   const insets = useSafeAreaInsets();
@@ -57,7 +55,6 @@ export default function OnboardingScreen({ navigation }) {
     };
   }, [intro, float, pulse]);
 
-  // Muncul dari bawah sambil memudar masuk
   const enter = (v, distance = 24) => ({
     opacity: v,
     transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }],
@@ -71,7 +68,6 @@ export default function OnboardingScreen({ navigation }) {
     });
   };
 
-  // Ukuran ikut tinggi layar agar tetap muat saat landscape / HP pendek
   const circle = Math.min(340, height * 0.42);
 
   return (

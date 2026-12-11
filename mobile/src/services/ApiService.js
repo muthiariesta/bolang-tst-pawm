@@ -1,13 +1,12 @@
-// Semua panggilan server lewat file ini. Tidak ada URL API di file screen.
-//   EXPO_PUBLIC_API_URL          → Bolang API (STB), mis. https://bertigasamatitut.stei.fun/api
-//   EXPO_PUBLIC_ORCHESTRATOR_URL → layanan integrasi Orkestrasi Rencana (kisah, acara, kuliner)
-//   EXPO_PUBLIC_USE_DUMMY=true   → pakai data dummy (src/services/mockApi.js), tanpa server
 import { ApiError, friendlyMessage } from './errors';
 import * as mock from './mockApi';
-import { toAgent } from '../data/agents';
+import { APPLICATION_STATUS_OUT, toAgent, toApplication } from '../data/agents';
+import { toOrder, toPaymentBody } from '../utils/agentOrder';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
 const ORCHESTRATOR_URL = (process.env.EXPO_PUBLIC_ORCHESTRATOR_URL || '').replace(/\/+$/, '');
+// GET /places/{id} Bandung Xplore publik (tanpa API key), jadi alamatnya aman ditaruh di aplikasi
+const XPLORE_URL = (process.env.EXPO_PUBLIC_XPLORE_URL || 'https://bebas.stei.site/api').replace(/\/+$/, '');
 export const USE_DUMMY = process.env.EXPO_PUBLIC_USE_DUMMY === 'true';
 const TIMEOUT_MS = 12000;
 
@@ -64,7 +63,9 @@ async function request(path, options = {}) {
     // Bolang API: { error, message }. Kisah & Kalender Budaya: { detail }.
     // 502/503/504/530 tanpa kode galat backend = server/tunnel mati (halaman Cloudflare).
     const serverDown = [502, 503, 504, 530].includes(res.status) && typeof data?.error !== 'string';
-    const code = serverDown ? 'SERVER_DOWN' : data?.error || null;
+    // 404/405 bawaan FastAPI ({"detail":"Not Found"}) tanpa kode = endpoint belum ada di server
+    const missingRoute = [404, 405].includes(res.status) && typeof data?.error !== 'string' && /not (found|allowed)/i.test(String(data?.detail || ''));
+    const code = serverDown ? 'SERVER_DOWN' : missingRoute ? 'NOT_AVAILABLE' : data?.error || null;
     const fallback = data?.message || data?.detail || `Server error (${res.status})`;
     throw new ApiError(friendlyMessage(code, fallback), { status: res.status, code, details: data });
   }
@@ -184,41 +185,123 @@ export function deleteTemplate(token, id) {
 }
 
 // ---- Agen pemandu & transportasi ------------------------------------------------
-// Semua fungsi agen mengembalikan bentuk layar (lihat toAgent di data/agents.js).
+const call = (mockFn, path, opts) => (USE_DUMMY ? mockFn() : request(path, opts));
+const enc = encodeURIComponent;
 
-// Agen untuk wisatawan, urut dari harga termurah. params: { service? } ('pemandu' | 'transportasi')
+// Semua agen mitra untuk wisatawan, urut dari tarif per jam termurah. params: { service? }
 export async function getAgents(params = {}) {
-  const data = USE_DUMMY ? await mock.getAgents(params) : await request('/agents', { query: params });
+  const data = await call(() => mock.getAgents(params), '/agents', { query: params });
   return unwrapList(data).items.map(toAgent);
 }
 
 export async function getAgent(id) {
-  return toAgent(USE_DUMMY ? await mock.getAgent(id) : await request(`/agents/${encodeURIComponent(id)}`));
+  return toAgent(await call(() => mock.getAgent(id), `/agents/${enc(id)}`));
 }
 
 // Link WhatsApp berisi pesan siap kirim → { agent_id, message, whatsapp_url }. token opsional.
 // body: { itinerary_id?, people? }
 export function contactAgent(token, id, body = {}) {
-  return USE_DUMMY ? mock.contactAgent(token, id, body) : request(`/agents/${encodeURIComponent(id)}/contact`, { method: 'POST', token, body });
+  return call(() => mock.contactAgent(token, id, body), `/agents/${enc(id)}/contact`, { method: 'POST', token, body });
 }
 
-// Admin: semua agen termasuk nomor WhatsApp (GET /admin/agents)
+// Admin: semua agen termasuk nomor WhatsApp dan jumlah lead (GET /admin/agents)
 export async function adminGetAgents(token) {
-  const data = USE_DUMMY ? await mock.adminGetAgents(token) : await request('/admin/agents', { token });
+  const data = await call(() => mock.adminGetAgents(token), '/admin/agents', { token });
   return unwrapList(data).items.map(toAgent);
 }
 
-// Admin: body dari toAgentBody (isi form Tambah Agen Wisata)
-export async function createAgent(token, body) {
-  return toAgent(USE_DUMMY ? await mock.createAgent(token, body) : await request('/admin/agents', { method: 'POST', token, body }));
-}
-
-export async function updateAgent(token, id, patch) {
-  return toAgent(USE_DUMMY ? await mock.updateAgent(token, id, patch) : await request(`/admin/agents/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: patch }));
-}
-
+// Admin hanya memoderasi: hapus agen. Ditolak (409 AGENT_HAS_ACTIVE_BOOKINGS) bila masih ada pesanan aktif.
 export function deleteAgent(token, id) {
-  return USE_DUMMY ? mock.deleteAgent(token, id) : request(`/admin/agents/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+  return call(() => mock.deleteAgent(token, id), `/admin/agents/${enc(id)}`, { method: 'DELETE', token });
+}
+
+// Mode Agen: data usaha milik akun ini. Server tidak punya /agent/me, jadi agent_id diambil dari /auth/me
+// lalu datanya dari GET /agents/{id} (tanpa WhatsApp; nomor usaha diambil dari pengajuan yang disetujui).
+export async function getMyAgent(token) {
+  const me = await call(() => mock.getMe(token), '/auth/me', { token });
+  if (!me?.agent_id) throw new ApiError(friendlyMessage('NOT_AGENT', 'Akun ini belum terdaftar sebagai agen.'), { status: 403, code: 'NOT_AGENT' });
+  const [agent, application] = await Promise.all([getAgent(me.agent_id), getMyAgentApplication(token).catch(() => null)]);
+  return { ...agent, whatsapp: agent.whatsapp || (application?.status === 'disetujui' ? application.whatsapp : null) };
+}
+
+// ---- Pengajuan jadi agen ----------------------------------------------------------
+// body dari toApplicationBody (form Ajukan jadi agen) = isian AgentIn di server
+export async function submitAgentApplication(token, body) {
+  return toApplication(await call(() => mock.submitAgentApplication(token, body), '/agent-applications', { method: 'POST', token, body }));
+}
+
+// Pengajuan terbaru milik akun ini, atau null bila belum pernah mengajukan (server menjawab 404 NOT_FOUND)
+export async function getMyAgentApplication(token) {
+  try {
+    const data = await call(() => mock.getMyAgentApplication(token), '/agent-applications/me', { token });
+    return toApplication(data);
+  } catch (e) {
+    if (e?.status === 404 && e?.code === 'NOT_FOUND') return null;
+    throw e;
+  }
+}
+
+// Admin: pengajuan per status layar (bawaan: menunggu = 'ditinjau' di server)
+export async function adminGetApplications(token, { status = 'menunggu' } = {}) {
+  const query = status ? { status: APPLICATION_STATUS_OUT[status] || status } : {};
+  const data = await call(() => mock.adminGetApplications(token, query), '/admin/agent-applications', { token, query });
+  return unwrapList(data).items.map(toApplication);
+}
+
+// Setujui → server membuat agen dan menautkannya ke akun pemohon (agent_id di /auth/me)
+export async function adminApproveApplication(token, id) {
+  const body = { action: 'setujui' };
+  return toApplication(await call(() => mock.reviewApplication(token, id, body), `/admin/agent-applications/${enc(id)}`, { method: 'PATCH', token, body }));
+}
+
+export async function adminRejectApplication(token, id, reason) {
+  const body = { action: 'tolak', reason };
+  return toApplication(await call(() => mock.reviewApplication(token, id, body), `/admin/agent-applications/${enc(id)}`, { method: 'PATCH', token, body }));
+}
+
+// ---- Pesanan jasa agen (/bookings) ----------------------------------------------------
+const BOOKING_KEYS = ['agent_id', 'itinerary_id', 'services', 'people', 'pickup_point', 'pickup_time', 'whatsapp', 'note'];
+export async function createOrder(token, body) {
+  const clean = Object.fromEntries(BOOKING_KEYS.filter((k) => body[k] != null && body[k] !== '').map((k) => [k, body[k]]));
+  return toOrder(await call(() => mock.createBooking(token, clean), '/bookings', { method: 'POST', token, body: clean }));
+}
+
+// Pesanan milik wisatawan; params: { itinerary_id? }
+export async function getMyOrders(token, params = {}) {
+  const data = await call(() => mock.getBookings(token, params), '/bookings', { token, query: params });
+  return unwrapList(data).items.map(toOrder);
+}
+
+export async function cancelOrder(token, id) {
+  const body = { status: 'dibatalkan' };
+  return toOrder(await call(() => mock.patchBooking(token, id, body), `/bookings/${enc(id)}`, { method: 'PATCH', token, body }));
+}
+
+// Mode Agen. params: { status?: 'menunggu' | 'diterima' | 'riwayat' } (riwayat = selesai, ditolak, dibatalkan)
+export async function getAgentOrders(token, params = {}) {
+  const data = await call(() => mock.getAgentBookings(token, params), '/agent/bookings', { token, query: params });
+  return unwrapList(data).items.map(toOrder);
+}
+
+// Server tidak punya GET satu pesanan untuk agen → dicari dari daftar pesanan agen
+export async function getAgentOrder(token, id) {
+  const all = await getAgentOrders(token);
+  const found = all.find((o) => o.id === id);
+  if (!found) throw new ApiError(friendlyMessage('NOT_FOUND', 'Pesanan tidak ditemukan.'), { status: 404, code: 'NOT_FOUND' });
+  return found;
+}
+
+async function agentAct(token, id, body) {
+  return toOrder(await call(() => mock.agentActBooking(token, id, body), `/agent/bookings/${enc(id)}`, { method: 'PATCH', token, body }));
+}
+export const acceptOrder = (token, id) => agentAct(token, id, { action: 'terima' });
+export const rejectOrder = (token, id, reason) => agentAct(token, id, { action: 'tolak', reason });
+export const completeOrder = (token, id) => agentAct(token, id, { action: 'selesai' });
+
+// patch (bentuk layar): { agreed_price, status: 'belum' | 'dp' | 'lunas', amount_received, note }
+export async function updateOrderPayment(token, id, patch) {
+  const body = toPaymentBody(patch);
+  return toOrder(await call(() => mock.agentBookingPayment(token, id, body), `/agent/bookings/${enc(id)}/payment`, { method: 'PATCH', token, body }));
 }
 
 // ---- Rute & cuaca publik -----------------------------------------------------
@@ -256,9 +339,16 @@ export async function getEvents(regionCode, from, to, placeId) {
   return listOf(await orchestrator('/context/events', { query: { region_code: regionCode, from, to, place_id: placeId } }));
 }
 
+// Detail lengkap satu tempat makan langsung dari Bandung Xplore (GET /places/{id}, publik).
+export async function getFoodDetail(id) {
+  const xid = String(id ?? '').replace(/^xplore:/, '');
+  if (USE_DUMMY) return mock.getFoodDetail(xid);
+  if (!/^\d+$/.test(xid)) throw new ApiError(friendlyMessage('NOT_FOUND'), { status: 404, code: 'NOT_FOUND' });
+  return request(`/places/${xid}`, { base: XPLORE_URL, service: 'xplore' });
+}
+
 // limit: Detail Tempat memakai 5 (bawaan server), Jelajahi 20 supaya chip Kuliner berisi semua kuliner.
 export async function getNearbyFood(lat, lon, radiusM = 3000, limit) {
   if (USE_DUMMY) return mock.getNearbyFood(lat, lon);
   return listOf(await orchestrator('/context/food', { query: { lat, lon, radius_m: radiusM, limit } }));
 }
-

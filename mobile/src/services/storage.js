@@ -1,5 +1,3 @@
-// Penyimpanan kecil yang aman di perangkat (token JWT, data user, status onboarding).
-// expo-secure-store tidak tersedia di web, jadi ada cadangan localStorage / memori.
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
@@ -45,4 +43,5 @@ export const KEYS = {
   token: 'bolang.token',
   user: 'bolang.user',
   onboarded: 'bolang.onboarded',
+  mode: 'bolang.mode',
 };

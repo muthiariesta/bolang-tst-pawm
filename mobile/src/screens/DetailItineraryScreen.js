@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Share, StyleSheet } from 'react-native';
 import AddPlaceSheet from '../components/AddPlaceSheet';
+import AgentOrderSection from '../components/AgentOrderSection';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -49,11 +50,6 @@ import { MAX_WIDTH } from '../theme/layout';
 import { ROUTES } from '../navigation/routes';
 import { notifyItinerariesChanged } from '../utils/appEvents';
 
-// Figma 19 · Detail Itinerary — Timeline
-// Kartu ringkasan foto + tab Itinerary | Tempat | Cuaca | Peta.
-//   Itinerary : semua hari dalam satu timeline (cuaca per hari; bila RAIN_RISK, cuaca digabung ke kartu peringatan), lalu tidak terjadwal
-//   Tempat    : daftar tempat per hari · Cuaca : prakiraan per hari · Peta : rute OpenStreetMap per hari
-// US-03 (rute & cuaca), US-04 (ubah urutan & kunci), US-06 (bagikan), hapus itinerary.
 const TABS = [
   { key: 'itinerary', label: 'Itinerary' },
   { key: 'tempat', label: 'Tempat' },
@@ -398,6 +394,9 @@ export default function DetailItineraryScreen({ navigation, route }) {
             Data tempat di Katalog Tempat berubah sejak itinerary dibuat. Itinerary tetap bisa dipakai, tetapi sebaiknya disegarkan.
           </InfoNote>
         ) : null}
+
+        {/* Jasa agen (Figma "Revisi"): tawaran agen atau status pesanan untuk rencana ini */}
+        {!editing ? <AgentOrderSection itinerary={it} navigation={navigation} /> : null}
 
         {!editing ? <UnderlineTabs items={TABS} value={tab} onChange={setTab} /> : null}
 

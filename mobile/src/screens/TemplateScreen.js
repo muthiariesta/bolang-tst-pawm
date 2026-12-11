@@ -1,21 +1,31 @@
 import { useMemo, useState } from 'react';
-import { View, FlatList, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import AppModal from '../components/AppModal';
 import AppText from '../components/AppText';
 import CategoryChips from '../components/CategoryChips';
+import CustomInput from '../components/CustomInput';
 import HeaderBar from '../components/HeaderBar';
+import Icon from '../components/Icon';
 import ListRowCard from '../components/ListRowCard';
 import Screen from '../components/Screen';
 import SectionHeader from '../components/SectionHeader';
 import StateView from '../components/StateView';
-import TemplateCard from '../components/TemplateCard';
 import useApi from '../hooks/useApi';
 import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import { useToast } from '../context/ToastContext';
 import { deleteTemplate, getPlaces, getTemplates } from '../services/ApiService';
-import { templateTitle } from '../utils/itinerary';
+import { templateFoods, templateTitle } from '../utils/itinerary';
+
+// "Lewat Pasar Cihapit, Gedung Sate, Museum Geologi, dan 1 lainnya"
+export function passesLabel(names = []) {
+  const list = names.filter(Boolean);
+  if (!list.length) return '';
+  if (list.length <= 2) return `Lewat ${list.join(', ')}`;
+  if (list.length === 3) return `Lewat ${list[0]}, ${list[1]}, dan ${list[2]}`;
+  return `Lewat ${list.slice(0, 3).join(', ')}, dan ${list.length - 3} lainnya`;
+}
 import { ROUTES } from '../navigation/routes';
 import { COLORS, PALETTE } from '../theme/colors';
 import { MAX_WIDTH } from '../theme/layout';
@@ -27,11 +37,11 @@ const DAY_FILTERS = [
   { key: '3', label: '3+ hari' },
 ];
 
-// Figma 07 · Template — US-06
 export default function TemplateScreen({ navigation }) {
   const { gutter, columns } = useResponsive();
   const numColumns = columns(1, 2, 3);
   const [days, setDays] = useState('all');
+  const [query, setQuery] = useState('');
   const [open, setOpen] = useState(null); // template yang sedang dilihat (modal Figma 25)
   const { isAdmin, withAuth } = useAuth(); // admin tidak memakai template, tapi boleh menghapusnya
   const dialog = useDialog();
@@ -41,22 +51,21 @@ export default function TemplateScreen({ navigation }) {
   const { data: catalog } = useApi(() => getPlaces(), []);
   const byId = useMemo(() => Object.fromEntries((catalog?.items || []).map((p) => [p.id, p])), [catalog]);
 
-  const all = data || [];
-  const partners = all.filter((t) => t.featured || t.partner_label);
-  const publicList = useMemo(
-    () =>
-      all
-        .filter((t) => !(t.featured || t.partner_label))
-        .filter((t) => days === 'all' || (days === '3' ? t.days >= 3 : t.days === Number(days))),
-    [all, days],
-  );
+  const all = useMemo(() => data || [], [data]);
+  const namesOf = (t) => (t.places?.length ? t.places.map((p) => p.name) : (t.place_ids || []).map((id) => byId[id]?.name || null)).filter(Boolean);
+  const publicList = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return all
+      .filter((t) => days === 'all' || (days === '3' ? t.days >= 3 : t.days === Number(days)))
+      .filter((t) => !q || namesOf(t).some((n) => n.toLowerCase().includes(q)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, days, query, byId]);
 
   const applyTemplate = (t) => setOpen(t);
   const startFromTemplate = (t) => {
     setOpen(null);
-    navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: t.place_ids, days: t.days, title: templateTitle(t, byId) } });
+    navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: t.place_ids, days: t.days, title: templateTitle(t, byId), foods: templateFoods(t) } });
   };
-  // Admin: hapus template. Pop-up template ditutup dulu karena iOS tidak bisa menumpuk dua Modal.
   const confirmDeleteTemplate = (t) => {
     const title = templateTitle(t, byId);
     setOpen(null);
@@ -87,6 +96,7 @@ export default function TemplateScreen({ navigation }) {
     );
   };
   const openStops = (open?.place_ids || []).map((id) => byId[id] || { id, name: id });
+  const openFoods = templateFoods(open);
 
   const templateModal = (
     <AppModal
@@ -94,7 +104,7 @@ export default function TemplateScreen({ navigation }) {
       onClose={() => setOpen(null)}
       tone="primary"
       title={open ? templateTitle(open, byId) : ''}
-      highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat` } : null}
+      highlight={open ? { strong: `${open.days} hari`, text: `${openStops.length} tempat${openFoods.length ? `, ${openFoods.length} kuliner` : ''}` } : null}
       primary={
         !open
           ? null
@@ -125,6 +135,22 @@ export default function TemplateScreen({ navigation }) {
             </View>
           </View>
         ))}
+        {/* Tempat makan Bandung Xplore: jadwalnya dipilih ulang saat itinerary baru disusun */}
+        {openFoods.map((f) => (
+          <View key={`food-${f.id}`} style={styles.stop} testID={`template-food-${f.id}`}>
+            <View style={[styles.num, styles.foodNum]}>
+              <Icon name="restaurant-outline" size={14} color="accent" />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="title" numberOfLines={1}>
+                {f.name}
+              </AppText>
+              <AppText variant="caption" color="muted" numberOfLines={1}>
+                {['Kuliner', f.cuisine].filter(Boolean).join(' · ')}
+              </AppText>
+            </View>
+          </View>
+        ))}
       </View>
     </AppModal>
   );
@@ -132,7 +158,7 @@ export default function TemplateScreen({ navigation }) {
   if (loading && !data) {
     return (
       <View style={styles.root}>
-        <HeaderBar large title="Template" subtitle="Rencana selesai yang bisa dipakai ulang" />
+        <HeaderBar large title="Template" />
         <StateView loading />
         {templateModal}
       </View>
@@ -141,30 +167,14 @@ export default function TemplateScreen({ navigation }) {
 
   return (
     <Screen
-      header={<HeaderBar large title="Template" subtitle="Rencana selesai yang bisa dipakai ulang" />}
+      header={<HeaderBar large title="Template" />}
       maxWidth={MAX_WIDTH.list}
       refreshing={refreshing}
       onRefresh={refetch}
     >
       {error && !data ? <StateView error={error} onRetry={reload} /> : null}
 
-      {partners.length ? (
-        <>
-          <SectionHeader title="Rute unggulan mitra" />
-          <FlatList
-            horizontal
-            data={partners}
-            keyExtractor={(t) => t.id}
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -gutter }}
-            contentContainerStyle={[styles.hList, { paddingHorizontal: gutter }]}
-            renderItem={({ item }) => <TemplateCard template={item} title={templateTitle(item, byId)} coverPlace={byId[item.place_ids?.[0]]} onPress={() => applyTemplate(item)} />}
-          />
-          <AppText variant="caption" color="muted">
-            Rute unggulan mitra selalu berlabel dan tidak otomatis berada di urutan teratas hasil pencarian.
-          </AppText>
-        </>
-      ) : null}
+      <CustomInput icon="search" rounded placeholder="Cari tempat yang ingin dilewati" value={query} onChangeText={setQuery} returnKeyType="search" clearButtonMode="while-editing" testID="search-template" />
 
       <SectionHeader title="Template publik" count={publicList.length} />
       <CategoryChips items={DAY_FILTERS} selected={days} onSelect={setDays} style={{ marginHorizontal: -gutter }} />
@@ -172,12 +182,23 @@ export default function TemplateScreen({ navigation }) {
         <View style={styles.grid}>
           {publicList.map((t) => (
             <View key={t.id} style={{ width: `${100 / numColumns}%`, padding: numColumns > 1 ? 6 : 0, paddingVertical: 6 }}>
-              <ListRowCard place={byId[t.place_ids?.[0]]} title={templateTitle(t, byId)} meta={`${t.days} hari · ${t.place_ids?.length || 0} tempat`} onPress={() => applyTemplate(t)} />
+              <ListRowCard
+                place={byId[t.place_ids?.[0]]}
+                title={templateTitle(t, byId)}
+                subtitle={passesLabel(namesOf(t))}
+                meta={`${t.days} hari, ${t.place_ids?.length || 0} tempat${t.meals?.length ? `, ${t.meals.length} kuliner` : ''}`}
+                onPress={() => applyTemplate(t)}
+                testID={`template-${t.id}`}
+              />
             </View>
           ))}
         </View>
       ) : (
-        <StateView compact empty emptyIcon="reader-outline" emptyTitle="Belum ada template" emptyText="Tandai itinerary selesai lalu bagikan agar tampil di sini." />
+        query.trim() ? (
+          <StateView compact empty emptyIcon="search-outline" emptyTitle="Template tidak ditemukan" emptyText="Belum ada template yang melewati tempat itu. Coba nama tempat lain." />
+        ) : (
+          <StateView compact empty emptyIcon="reader-outline" emptyTitle="Belum ada template" emptyText="Tandai itinerary selesai lalu bagikan agar tampil di sini." />
+        )
       )}
       {templateModal}
     </Screen>
@@ -186,10 +207,10 @@ export default function TemplateScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  hList: { gap: 12, paddingVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   stops: { gap: 10 },
   stop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  foodNum: { backgroundColor: COLORS.card, borderColor: COLORS.border },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: PALETTE.green50, borderWidth: 1, borderColor: COLORS.primaryTint, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
 });

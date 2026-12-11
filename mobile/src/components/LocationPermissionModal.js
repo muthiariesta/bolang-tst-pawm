@@ -2,17 +2,12 @@ import { useState } from 'react';
 import AppModal from './AppModal';
 import { useLocation } from '../context/LocationContext';
 
-// Pop-up izin lokasi (gaya Figma 25).
-// - Muncul sekali setelah splash screen (bila izin belum pernah ditanyakan).
-// - Muncul lagi dari bagian yang memang butuh lokasi lewat location.ask(reason):
-//   peta "Posisi saya", ubin jarak "Dari Alun-Alun", carousel "Dekat Alun-Alun Bandung".
-// Dialog sistem Android/iOS baru muncul setelah pengguna menekan "Izinkan akses lokasi".
-// Izin ditolak permanen → tombol "Buka Pengaturan" (dialog sistem tidak bisa muncul lagi). GPS mati → "Coba lagi".
 const TITLES = {
   awal: 'Hitung jarak dari posisimu',
   peta: 'Tampilkan posisimu di peta',
   jarak: 'Ukur jarak dari posisimu',
   terdekat: 'Cari tempat terdekat darimu',
+  titik: 'Mulai perjalanan dari posisimu',
 };
 
 export default function LocationPermissionModal() {

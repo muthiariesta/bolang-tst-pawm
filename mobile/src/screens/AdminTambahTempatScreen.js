@@ -55,8 +55,6 @@ const valuesFromPlace = (p) => {
   };
 };
 
-// Figma 16 · Admin — Tambah Tempat (aturan bisnis 9, POST /places dengan JWT admin)
-// Dengan route.params.place layar ini menjadi Edit Tempat (PATCH /places/{id}).
 export default function AdminTambahTempatScreen({ navigation, route }) {
   const editing = route?.params?.place || null;
   const { isAdmin, withAuth } = useAuth();

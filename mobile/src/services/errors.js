@@ -1,6 +1,3 @@
-// Galat API dengan pesan ramah dalam Bahasa Indonesia.
-// Kode mengikuti tabel galat di README backend ({"error":"KODE","message":"..."}).
-
 export const FRIENDLY_MESSAGES = {
   EMAIL_TAKEN: 'Email sudah terdaftar. Silakan masuk.',
   PLACE_EXISTS: 'Tempat dengan ID ini sudah ada di Katalog Tempat.',
@@ -24,6 +21,16 @@ export const FRIENDLY_MESSAGES = {
   TIMEOUT: 'Server terlalu lama merespons. Coba lagi sebentar lagi.',
   NO_BASE_URL: 'EXPO_PUBLIC_API_URL belum diisi di file .env.',
   NO_ORCHESTRATOR: 'Layanan Orkestrasi Rencana belum tersedia.',
+  NOT_AVAILABLE: 'Fitur ini belum tersedia di server. Coba lagi nanti.',
+  NOT_AGENT: 'Akun ini belum terdaftar sebagai agen.',
+  ALREADY_AGENT: 'Akunmu sudah terdaftar sebagai agen.',
+  APPLICATION_PENDING: 'Pengajuanmu masih ditinjau admin.',
+  BOOKING_EXISTS: 'Rencana ini sudah punya pesanan agen yang aktif. Batalkan dulu sebelum memesan agen lain.',
+  INVALID_STATUS: 'Statusnya sudah berubah. Muat ulang untuk melihat yang terbaru.',
+  OWN_AGENT: 'Kamu tidak bisa memesan jasa agenmu sendiri.',
+  OVER_CAPACITY: 'Jumlah peserta melebihi kapasitas kendaraan agen ini.',
+  EMPTY_ITINERARY: 'Rencana ini belum punya kunjungan terjadwal.',
+  AGENT_HAS_ACTIVE_BOOKINGS: 'Agen ini masih punya pesanan menunggu atau diterima, jadi belum bisa dihapus.',
 };
 
 export class ApiError extends Error {

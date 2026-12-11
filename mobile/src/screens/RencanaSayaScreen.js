@@ -28,9 +28,6 @@ const FILTERS = [
   { key: 'selesai', label: 'Selesai' },
 ];
 
-// Figma 22 · Rencana saya — Kartu Foto (tab Rencana)
-// Tab Semua | Draft | Selesai, kartu foto besar untuk rencana terdekat yang akan berangkat,
-// lalu "Rencana lainnya". Ikon tempat sampah di tiap kartu untuk menghapus itinerary.
 export default function RencanaSayaScreen({ navigation }) {
   const { isLoggedIn, isAdmin, withAuth } = useAuth();
   const { gutter, columns } = useResponsive();
@@ -42,8 +39,6 @@ export default function RencanaSayaScreen({ navigation }) {
   const plan = usePlan();
   const today = toISODate();
 
-  // Draft yang belum disusun: tempat & kuliner yang dipilih lewat tombol + di kartu.
-  // Tampil paling atas; diketuk → Buat Itinerary untuk menyusunnya.
   const pendingPlaces = plan.selectedIds.map((pid) => plan.placesById[pid] || { id: pid, name: pid });
   const pendingCount = plan.count;
   const pending =
@@ -59,9 +54,6 @@ export default function RencanaSayaScreen({ navigation }) {
       />
     ) : null;
 
-  // GET /itineraries hanya mengirim ringkasan (id, status, tanggal, jumlah hari) tanpa daftar tempat,
-  // sehingga judul jatuh ke "Itinerary baru". Lengkapi tiap item dengan detailnya agar judul & foto
-  // di kartu sama dengan Detail Itinerary. Bila satu detail gagal, ringkasannya tetap tampil.
   const loadItineraries = async () => {
     const list = (await withAuth(getItineraries)) || [];
     return Promise.all(
@@ -90,8 +82,6 @@ export default function RencanaSayaScreen({ navigation }) {
     }, [isLoggedIn]),
   );
 
-  // Muat ulang juga saat layar lain mengubah itinerary (mis. admin menambah tempat ke draft),
-  // karena event fokus tidak selalu terpicu saat kembali dari layar di atas tab.
   const latest = useRef({ isLoggedIn, data, refetch, reload });
   latest.current = { isLoggedIn, data, refetch, reload };
   useEffect(
@@ -121,7 +111,6 @@ export default function RencanaSayaScreen({ navigation }) {
 
   const openItinerary = (item) => navigation.navigate(ROUTES.DETAIL_ITINERARY, { id: item.id, itinerary: item });
 
-  // Ikon tempat sampah di kartu (atau tekan lama kartu) → hapus itinerary; juga ada di Detail Itinerary
   const confirmDelete = (item) => setToDelete(item);
   const doDelete = async () => {
     const item = toDelete;

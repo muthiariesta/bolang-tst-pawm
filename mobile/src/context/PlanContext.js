@@ -2,9 +2,6 @@ import { createContext, useContext, useMemo, useState } from 'react';
 
 const PlanContext = createContext(null);
 
-// State global "rencana yang sedang disusun": tempat yang dipilih dari Katalog Tempat
-// dan tempat makan dari Bandung Xplore (foods).
-// Dibaca di Jelajahi (tombol +), Detail Tempat (Tambah ke rencana), Buat Itinerary, dan badge tab.
 export function PlanProvider({ children }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [placesById, setPlacesById] = useState({}); // cache objek tempat untuk ditampilkan
@@ -27,14 +24,14 @@ export function PlanProvider({ children }) {
 
   const remove = (id) => setSelectedIds((prev) => prev.filter((x) => x !== id));
 
-  // Dari template: ganti seluruh pilihan
-  const replace = (ids, places = []) => {
+  const replace = (ids, places = [], foodList) => {
     places.forEach(remember);
     setSelectedIds([...new Set(ids)]);
+    if (Array.isArray(foodList) && foodList.length) {
+      setFoods((prev) => [...prev, ...foodList.filter((f) => !prev.some((p) => p.id === f.id))]);
+    }
   };
 
-  // Tempat makan dari Bandung Xplore (kartu kuliner, tombol +). Disimpan terpisah dari tempat katalog
-  // karena backend menambahkannya lewat POST /itineraries/{id}/meals setelah itinerary dibuat.
   const [foods, setFoods] = useState([]);
   const isFoodSelected = (id) => foods.some((f) => f.id === id);
   const toggleFood = (food) =>

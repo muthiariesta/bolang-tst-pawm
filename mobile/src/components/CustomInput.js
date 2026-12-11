@@ -6,12 +6,8 @@ import { COLORS } from '../theme/colors';
 import { TYPE } from '../theme/typography';
 import { RADIUS } from '../theme/spacing';
 
-// Komponen Figma "Input/Field" & "Input/Search".
-//   <CustomInput label="Email" value={...} onChangeText={...} error={errors.email} />
-//   <CustomInput icon="search" placeholder="Cari tempat..." rounded />
-// Props lain (keyboardType, secureTextEntry, multiline, dll.) diteruskan ke TextInput.
 const CustomInput = forwardRef(function CustomInput(
-  { label, error, hint, icon, rounded = false, multiline = false, secureTextEntry, onPressRight, rightIcon, style, inputStyle, editable = true, onFocus, onBlur, ...rest },
+  { label, error, hint, icon, rounded = false, multiline = false, secureTextEntry, onPressRight, rightIcon, style, inputStyle, editable = true, plainReadonly = false, onFocus, onBlur, ...rest },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
@@ -31,7 +27,7 @@ const CustomInput = forwardRef(function CustomInput(
           rounded ? styles.rounded : null,
           multiline ? styles.multiline : null,
           { borderColor },
-          !editable ? styles.readonly : null,
+          !editable && !plainReadonly ? styles.readonly : null,
         ]}
       >
         {icon ? <Icon name={icon} size={20} color="muted" /> : null}

@@ -2,18 +2,6 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import AppModal from '../components/AppModal';
 import AppText from '../components/AppText';
 
-// Pengganti Alert.alert bawaan HP: pop-up bergaya Bolang (AppModal), seragam dengan pop-up lain.
-// Bentuk panggilannya sama dengan Alert.alert supaya mudah dipakai:
-//   const dialog = useDialog();
-//   dialog.alert('Keluar dari akun?', 'Itinerary tetap tersimpan.', [
-//     { text: 'Batal', style: 'cancel' },
-//     { text: 'Keluar', style: 'destructive', onPress: logout },
-//   ], { tone: 'danger', icon: 'log-out-outline', label: 'Akun' });
-// Aksi bergaya 'cancel' (atau 'secondary') menjadi tombol teks di bawah; aksi lain menjadi tombol utama
-// ('destructive' = tombol merah). Tanpa aksi → satu tombol "Oke".
-// Tombol X / area gelap / tombol kembali = aksi 'cancel' bila ada, selain itu hanya menutup.
-// Nada (tone): 'primary' (hijau, berhasil/info), 'danger' (merah, gagal/konfirmasi hapus),
-// 'lokasi' (biru), atau nada lain dari AppModal.
 const DialogContext = createContext(null);
 
 export function DialogProvider({ children }) {

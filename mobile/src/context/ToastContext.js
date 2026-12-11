@@ -6,11 +6,6 @@ import Icon from '../components/Icon';
 import { COLORS, PALETTE } from '../theme/colors';
 import { RADIUS, SHADOW } from '../theme/spacing';
 
-// Notifikasi singkat (toast) bergaya Bolang, pengganti ToastAndroid bawaan.
-// Muncul di bawah layar (di atas tab bar), hilang sendiri setelah ±2,6 detik, bisa diketuk untuk menutup.
-//   const toast = useToast();
-//   toast.show({ message: 'Curug Dago ditambahkan ke rencana', detail: '3 tempat dipilih', tone: 'success' });
-//   tone: 'success' (centang hijau) | 'remove' (tempat sampah) | 'info' | 'error'
 const TONES = {
   success: { icon: 'checkmark-circle', color: PALETTE.green300 },
   remove: { icon: 'trash-outline', color: '#F7B4A6' },
@@ -19,7 +14,6 @@ const TONES = {
 };
 const DURATION = 2600;
 
-// Pesan standar saat tempat ditambahkan/dihapus dari rencana
 export function planToast(place, adding, total) {
   return adding
     ? { tone: 'success', message: `${place.name} ditambahkan ke rencana`, detail: `${total} tempat dipilih` }
@@ -88,7 +82,6 @@ export function ToastProvider({ children }) {
   );
 }
 
-// Tanpa provider (mis. di tes) → no-op agar komponen tetap bisa dirender
 const NOOP = { show: () => {}, hide: () => {} };
 export function useToast() {
   return useContext(ToastContext) || NOOP;

@@ -38,17 +38,12 @@ import { DAY_KEYS, DAY_LABELS, RULES } from '../data/constants';
 import { formatHours, normalizeOpeningHours, dayKeyOf } from '../utils/openingHours';
 import { toISODate, addDays, formatDistance } from '../utils/format';
 import { rankStoriesForPlace, findStoryPlace } from '../utils/stories';
+import { templateFoods, templateTitle } from '../utils/itinerary';
 import { ROUTES } from '../navigation/routes';
 import { COLORS } from '../theme/colors';
 import { RADIUS, SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 
-// Figma 18 · Detail Tempat — Foto Penuh
-// Hero foto penuh (kembali, galeri, tombol rute), lembar dengan tab:
-//   Ringkasan : statistik, pengumuman acara hari ini, tips, tentang, jam buka, kisah budaya, kalender acara, template
-//   Cuaca     : kartu cuaca + strip 7 hari (backend /weather, referensi Figma "weather design")
-//   Sekitar   : peta OSM dengan pin tempat + kartu foto kuliner terdekat dari Xplor Bandung → Detail Kuliner
-// Pop-up kisah & acara memakai modal Figma 25 (CultureModals). Jarak diukur dari posisi pengguna.
 const EVENT_RANGE_DAYS = 30;
 const FORECAST_DAYS = 7;
 const TABS = [
@@ -57,8 +52,6 @@ const TABS = [
   { key: 'sekitar', label: 'Sekitar' },
 ];
 
-// Tips dari data tempat (API boleh mengirim `tips: string[]`; bila tidak ada, disusun dari jam buka & jenis ruang).
-// Tiap tip punya ikon & warna sesuai isinya untuk TipsCard.
 export function buildTips(place, week) {
   if (Array.isArray(place.tips) && place.tips.length) return place.tips;
   const tips = [];
@@ -165,6 +158,9 @@ export default function DetailTempatScreen({ navigation, route }) {
   // Kisah budaya yang paling dekat dengan tempat ini didahulukan
   const storyList = rankStoriesForPlace(stories.data || [], place);
   const storyPlace = modal?.type === 'story' ? findStoryPlace(modal.item, catalog?.items || []) : null;
+  // Template tidak punya kolom judul → judul disusun dari nama tempatnya (sama dengan tab Template)
+  const byId = Object.fromEntries((catalog?.items || []).map((p) => [p.id, p]));
+  if (!byId[place.id]) byId[place.id] = place;
 
   // Acara di tempat ini didahulukan, lalu acara lain di wilayah yang sama
   const eventList = [...(events.data || [])].sort((a, b) => Number(b.place_id === place.id) - Number(a.place_id === place.id) || a.date.localeCompare(b.date));
@@ -259,14 +255,18 @@ export default function DetailTempatScreen({ navigation, route }) {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tplList}
             style={{ marginHorizontal: -gutter }}
-            renderItem={({ item }) => (
-              <TemplateCard
-                template={item}
-                coverPlace={place}
-                width={210}
-                onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: item.place_ids, days: item.days, title: item.title } })}
-              />
-            )}
+            renderItem={({ item }) => {
+              const title = templateTitle(item, byId);
+              return (
+                <TemplateCard
+                  template={item}
+                  title={title}
+                  coverPlace={place}
+                  width={210}
+                  onPress={() => navigation.navigate(ROUTES.BUAT_ITINERARY, { prefill: { place_ids: item.place_ids, days: item.days, title, foods: templateFoods(item) } })}
+                />
+              );
+            }}
             ListHeaderComponent={<View style={{ width: gutter - 12 }} />}
             ListFooterComponent={<View style={{ width: gutter - 12 }} />}
           />

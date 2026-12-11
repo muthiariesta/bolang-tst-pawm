@@ -5,12 +5,6 @@ import { getItem, setItem } from '../services/storage';
 import { START_POINTS } from '../data/constants';
 import { haversineKm } from '../utils/geo';
 
-// Posisi pengguna secara real-time (expo-location, izin "saat aplikasi dipakai").
-// Jarak di kartu tempat, kuliner, dan Detail Tempat diukur dari posisi ini.
-// Bila izin ditolak atau GPS mati, acuannya kembali ke Alun-Alun Bandung.
-// Izin & GPS dicek ulang setiap aplikasi aktif lagi, jadi perubahan dari Pengaturan HP langsung terbaca.
-//   const { origin, isLive, distanceTo } = useLocation();
-//   distanceTo(place) → meter dari posisi pengguna (atau Alun-Alun)
 const LocationContext = createContext(null);
 const ASKED_KEY = 'bolang.locationAsked';
 const FALLBACK = START_POINTS[0];
@@ -45,7 +39,6 @@ export function LocationProvider({ children }) {
     }
   }, []);
 
-  // Cek izin saat aplikasi dibuka, tanpa memunculkan dialog sistem
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -66,8 +59,6 @@ export function LocationProvider({ children }) {
     };
   }, [startWatching, stopWatching]);
 
-  // Saat aplikasi aktif lagi: cek ulang izin (mungkin baru diubah di Pengaturan HP) dan nyalakan lagi pelacakan.
-  // Saat ke latar belakang: berhenti melacak supaya hemat baterai.
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (state) => {
       if (state !== 'active') {
@@ -119,9 +110,6 @@ export function LocationProvider({ children }) {
     setAsked(true);
   }, []);
 
-  // Minta izin dari bagian yang memang butuh lokasi (peta "Posisi saya", jarak, carousel terdekat).
-  // Membuka pop-up izin yang sama dengan reason sesuai konteks; hasilnya status akhir ('granted' bila berhasil).
-  //   const status = await location.ask('peta');
   const [prompt, setPrompt] = useState(null); // { reason } | null
   const resolver = useRef(null);
   const finishPrompt = useCallback((result) => {
@@ -140,7 +128,7 @@ export function LocationProvider({ children }) {
     },
     [status],
   );
-  // Kembali dari Pengaturan HP dengan izin aktif → pop-up tertutup sendiri
+
   useEffect(() => {
     if (prompt && status === 'granted') finishPrompt('granted');
   }, [prompt, status, finishPrompt]);

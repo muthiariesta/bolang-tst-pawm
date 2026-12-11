@@ -3,7 +3,6 @@ import AppText from './AppText';
 import Icon from './Icon';
 import { getTone } from '../theme/colors';
 
-// Catatan informasi berwarna lembut (info ungu, sukses hijau, peringatan amber).
 export default function InfoNote({ children, tone = 'purple', icon = 'information-circle-outline', action, style }) {
   const t = getTone(tone);
   return (
@@ -20,7 +19,7 @@ export default function InfoNote({ children, tone = 'purple', icon = 'informatio
 }
 
 const styles = StyleSheet.create({
-  note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   icon: { marginTop: 1 },
   body: { flex: 1, gap: 8 },
 });

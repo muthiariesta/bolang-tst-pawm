@@ -8,18 +8,13 @@ import { RADIUS } from '../theme/spacing';
 import { formatTemp } from '../utils/format';
 import { describeWeather } from '../utils/weather';
 
-// Komponen Figma "Alert/RainRisk" (US-03): peringatan RAIN_RISK + akses ke usulan pengganti.
-// Kartu bergradasi biru hujan: ikon awan besar, peluang hujan dengan bilah persentase,
-// tempat outdoor yang terdampak, lalu tombol menuju usulan pengganti indoor.
-// weather opsional (cuaca hari itu) → kondisi & suhu ikut tampil, jadi chip cuaca terpisah tidak diperlukan.
-//   <RainAlert probability={75} weather={dayPlan.weather} placeName="Curug Dago" alternativesCount={3} onPress={...} />
 const TOP = PALETTE.rain;
 const BOTTOM = '#2A5CA8';
 
 export default function RainAlert({ probability, weather, placeName, alternativesCount = 0, onPress }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const pct = Math.max(0, Math.min(100, Number(probability) || 0));
-  const cta = alternativesCount ? `Lihat ${alternativesCount} usulan pengganti` : 'Lihat usulan pengganti';
+  const cta = alternativesCount ? `Lihat usulan pengganti` : 'Lihat usulan pengganti';
   return (
     <Pressable
       onPress={onPress}

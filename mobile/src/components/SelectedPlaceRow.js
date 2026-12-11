@@ -6,15 +6,12 @@ import { COLORS } from '../theme/colors';
 import { getCategory } from '../data/categories';
 import { summarizeHours } from '../utils/openingHours';
 
-// Baris "Tempat terpilih" versi timeline di Buat Itinerary: titik + garis, foto, nama,
-// "kategori · jam buka", dan tombol × untuk menghapus.
-// Untuk tempat makan Xplore: kirim imageSource (foto lokal per jenis masakan) dan meta sendiri.
-export default function SelectedPlaceRow({ place, index, isLast = false, onRemove, imageSource, meta: metaOverride, testIDPrefix = 'remove' }) {
+export default function SelectedPlaceRow({ place, index, isLast = false, onRemove, imageSource, meta: metaOverride, dotColor, testIDPrefix = 'remove' }) {
   const meta = metaOverride ?? [place.category ? getCategory(place.category).label : null, place.opening_hours ? summarizeHours(place.opening_hours) : null].filter(Boolean).join(' · ');
   return (
     <View style={styles.row}>
       <View style={styles.rail}>
-        <View style={styles.dot} />
+        <View style={[styles.dot, dotColor ? { backgroundColor: dotColor } : null]} />
         {!isLast ? <View style={styles.line} /> : null}
       </View>
       {imageSource ? <Image source={imageSource} style={[styles.photo, styles.photoRadius]} resizeMode="cover" /> : <PlaceImage place={place} style={styles.photo} radius={14} />}
@@ -28,7 +25,9 @@ export default function SelectedPlaceRow({ place, index, isLast = false, onRemov
           </AppText>
         ) : null}
       </View>
+      {onRemove ? (
       <IconButton name="close" tone="clear" color="muted" size={36} iconSize={18} onPress={onRemove} accessibilityLabel={`Hapus ${place.name || place.id}`} testID={`${testIDPrefix}-${index}`} />
+      ) : null}
     </View>
   );
 }

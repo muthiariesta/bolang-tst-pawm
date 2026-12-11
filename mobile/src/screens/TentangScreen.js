@@ -12,7 +12,6 @@ import { health, USE_DUMMY } from '../services/ApiService';
 import { APP_INFO } from '../data/constants';
 import { COLORS } from '../theme/colors';
 
-// Bantuan & tentang (latihan Modul 5: layar "Tentang" berisi nama & NIM)
 export default function TentangScreen({ navigation }) {
   const status = useApi(() => health(), []);
   const serverOk = status.data?.status === 'ok';

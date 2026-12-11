@@ -5,12 +5,11 @@ import { isAuthError } from '../services/errors';
 
 const AuthContext = createContext(null);
 
-// Menyimpan sesi login (token JWT 1 jam + data user) dan status onboarding.
-// Token disimpan di expo-secure-store agar pengguna tetap masuk setelah aplikasi ditutup.
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [onboarded, setOnboarded] = useState(false);
+  const [mode, setModeState] = useState('wisatawan');
   const [ready, setReady] = useState(false);
 
   const saveSession = async (nextToken, nextUser) => {
@@ -23,19 +22,37 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     setToken(null);
     setUser(null);
+    setModeState('wisatawan');
     await Storage.removeItem(Storage.KEYS.token);
     await Storage.removeItem(Storage.KEYS.user);
+    await Storage.removeItem(Storage.KEYS.mode);
   }, []);
+
+  const setMode = useCallback(async (next) => {
+    const value = next === 'agen' ? 'agen' : 'wisatawan';
+    setModeState(value);
+    await Storage.setItem(Storage.KEYS.mode, value);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (!token) return null;
+    const me = await Api.getMe(token);
+    setUser(me);
+    await Storage.setItem(Storage.KEYS.user, JSON.stringify(me));
+    return me;
+  }, [token]);
 
   // Pulihkan sesi saat aplikasi dibuka
   useEffect(() => {
     (async () => {
-      const [savedToken, savedUser, savedOnboarded] = await Promise.all([
+      const [savedToken, savedUser, savedOnboarded, savedMode] = await Promise.all([
         Storage.getItem(Storage.KEYS.token),
         Storage.getItem(Storage.KEYS.user),
         Storage.getItem(Storage.KEYS.onboarded),
+        Storage.getItem(Storage.KEYS.mode),
       ]);
       setOnboarded(savedOnboarded === '1');
+      if (savedToken && savedMode === 'agen') setModeState('agen');
       if (savedToken) {
         setToken(savedToken);
         try {
@@ -89,6 +106,7 @@ export function AuthProvider({ children }) {
     [token, logout],
   );
 
+  const isAgent = Boolean(user?.agent_id);
   const value = useMemo(
     () => ({
       token,
@@ -97,6 +115,11 @@ export function AuthProvider({ children }) {
       onboarded,
       isLoggedIn: Boolean(token),
       isAdmin: user?.role === 'admin',
+      isAgent,
+      // mode Agen hanya berlaku bila akun memang agen (mis. peran dicabut → kembali ke Wisatawan)
+      mode: isAgent && mode === 'agen' ? 'agen' : 'wisatawan',
+      setMode,
+      refreshUser,
       login,
       register,
       logout,
@@ -104,7 +127,7 @@ export function AuthProvider({ children }) {
       completeOnboarding,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, user, ready, onboarded, logout, withAuth],
+    [token, user, ready, onboarded, mode, isAgent, logout, withAuth, setMode, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

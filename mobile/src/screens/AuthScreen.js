@@ -6,6 +6,7 @@ import Button from '../components/Button';
 import CustomInput from '../components/CustomInput';
 import Illustration from '../components/Illustration';
 import InfoNote from '../components/InfoNote';
+import { USE_DUMMY } from '../services/ApiService';
 import Screen from '../components/Screen';
 import Segmented from '../components/Segmented';
 import useForm from '../hooks/useForm';
@@ -20,7 +21,6 @@ const MODES = [
   { key: 'daftar', label: 'Daftar' },
 ];
 
-// Figma 10 · Masuk / Daftar
 export default function AuthScreen({ navigation, route }) {
   const { login, register } = useAuth();
   const dialog = useDialog();
@@ -119,7 +119,7 @@ export default function AuthScreen({ navigation, route }) {
             />
           }
         >
-          Akun demo: demo@bolang.id / bolang2026
+          {`Akun demo: demo@bolang.id / bolang2026${USE_DUMMY ? '. Mode dummy juga punya agen@bolang.id (akun agen) dan wisata@bolang.id (wisatawan), kata sandi sama.' : ''}`}
         </InfoNote>
       ) : null}
     </Screen>

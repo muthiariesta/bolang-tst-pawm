@@ -16,16 +16,14 @@ import { useToast } from '../context/ToastContext';
 import { deleteAgent, useAdminAgents } from '../services/agentStore';
 import { formatWhatsapp } from '../data/agents';
 import { formatRupiah } from '../utils/format';
-import { ROUTES } from '../navigation/routes';
 import { COLORS, PALETTE } from '../theme/colors';
 import { SHADOW } from '../theme/spacing';
 import { MAX_WIDTH } from '../theme/layout';
 
-const BG_HEIGHT = 230; // latar gradasi di belakang kartu profil
+const BG_HEIGHT = 230;
 
-const SIDE = 24; // margin kiri-kanan (sedikit lebih lebar dari gutter standar)
+const SIDE = 24;
 
-// Baris info: ikon dalam kotak hijau, label kecil di atas, nilai di bawah
 function InfoRow({ icon, label, value, last = false, testID }) {
   return (
     <View style={[styles.infoRow, last ? null : styles.infoDivider]} testID={testID}>
@@ -42,10 +40,6 @@ function InfoRow({ icon, label, value, last = false, testID }) {
   );
 }
 
-// Figma 68 · Admin — Detail Agen (edit & hapus) + 69 · Dialog Hapus Agen. Dibuka dari Jelajahi tab Agen.
-// Isinya mengikuti data yang diisi di form Tambah/Edit Agen: nama, WhatsApp, layanan,
-// kendaraan, kapasitas, harga pemandu, dan harga transportasi. Data dari GET /admin/agents,
-// hapus lewat DELETE /admin/agents/{id}.
 function DetailAgen({ navigation, route }) {
   const agentId = route?.params?.agentId;
   const { withAuth } = useAuth();
@@ -75,27 +69,23 @@ function DetailAgen({ navigation, route }) {
   const hasTransport = agent.services?.includes('transportasi');
   const whatsapp = agent.whatsapp;
   const services = [hasGuide ? 'Pemandu' : null, hasTransport ? 'Transportasi' : null].filter(Boolean).join(' & ') || 'Belum ada layanan';
-  const { priceGuide, priceTransport, priceGroup: total } = agent;
-  const perPerson = agent.groupSize ? Math.round(total / agent.groupSize) : null;
-  const edit = () => navigation.navigate(ROUTES.ADMIN_TAMBAH_AGEN, { agentId: agent.id });
-
+  const { priceGuideHour, priceTransportHour, ratePerHour, minHours } = agent;
   const contact = () => {
     if (whatsapp) {
       Linking.openURL(`https://wa.me/${whatsapp}`).catch(() => {});
       return;
     }
-    dialog.alert('Kontak belum tersedia', `${agent.name} belum punya nomor WhatsApp. Tambahkan lewat Edit agen.`, undefined, {
+    dialog.alert('Kontak belum tersedia', `${agent.name} belum punya nomor WhatsApp.`, undefined, {
       tone: 'primary',
       label: 'Info',
       icon: 'chatbubble-outline',
     });
   };
 
-  // Figma 69: dialog merah "Hapus agen ini?"
   const confirmDelete = () =>
     dialog.alert(
       'Hapus agen ini?',
-      `${agent.name} akan dihapus dari daftar agen dan tidak lagi tampil di tawaran agen pada Buat Itinerary.`,
+      `${agent.name} akan dihapus dari daftar agen. Akun pemiliknya kembali menjadi wisatawan dan bisa mengajukan diri lagi. Agen yang masih punya pesanan menunggu atau diterima belum bisa dihapus.`,
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -131,8 +121,6 @@ function DetailAgen({ navigation, route }) {
       <View style={[styles.topBar, { paddingTop: insets.top + 6, paddingHorizontal: SIDE }]}>
         <IconButton name="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel="Kembali" style={styles.roundBtn} />
         <View style={styles.flex} />
-        <IconButton name="pencil" set="mci" iconSize={20} color="primaryDark" onPress={edit} accessibilityLabel="Edit agen" style={styles.roundBtn} testID="btn-edit-agent" />
-        <IconButton name="trash-can-outline" set="mci" iconSize={20} color="danger" onPress={confirmDelete} accessibilityLabel="Hapus agen" style={styles.roundBtn} testID="btn-delete-agent" />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: SIDE }]} showsVerticalScrollIndicator={false}>
@@ -150,34 +138,33 @@ function DetailAgen({ navigation, route }) {
           <View style={[styles.card, styles.section]}>
             <AppText variant="h3">Layanan & kontak</AppText>
             <View>
-              {hasGuide ? <InfoRow icon="person-outline" label="Pemandu" value={`${formatRupiah(priceGuide)} / hari`} testID="info-guide" /> : null}
+              {hasGuide ? <InfoRow icon="person-outline" label="Pemandu" value={`${formatRupiah(priceGuideHour)} / jam`} testID="info-guide" /> : null}
               {hasTransport ? (
-                <InfoRow icon="car-outline" label={`Transportasi${agent.vehicleType ? ` · ${agent.vehicleType.toLowerCase()}` : ''}`} value={formatRupiah(priceTransport)} testID="info-transport" />
+                <InfoRow icon="car-outline" label={`Transportasi${agent.vehicleType ? ` · ${agent.vehicleType.toLowerCase()}` : ''}`} value={`${formatRupiah(priceTransportHour)} / jam`} testID="info-transport" />
               ) : null}
               {hasTransport && agent.groupSize ? <InfoRow icon="people-outline" label="Kapasitas" value={`${agent.groupSize} orang`} testID="info-capacity" /> : null}
+              <InfoRow icon="hourglass-outline" label="Minimal jam per hari" value={`${minHours} jam`} testID="info-min-hours" />
               <InfoRow icon="logo-whatsapp" label="WhatsApp" value={formatWhatsapp(whatsapp) || 'Belum ada'} last testID="info-whatsapp" />
             </View>
           </View>
 
           {/* Ringkasan harga dari isian harga pemandu + transportasi */}
           <View style={[styles.card, styles.section]}>
-            <AppText variant="h3">Ringkasan harga</AppText>
+            <AppText variant="h3">Ringkasan tarif</AppText>
             <View style={styles.priceRow}>
               <AppText variant="body" color="textSecondary">
-                Total per grup
+                Tarif per jam
               </AppText>
               <AppText variant="h3" color="primaryDark" testID="price-total">
-                {formatRupiah(total)}
+                {formatRupiah(ratePerHour)}
               </AppText>
             </View>
-            {perPerson != null ? (
-              <View style={styles.priceRow}>
-                <AppText variant="body" color="textSecondary">{`Per orang (${agent.groupSize} orang)`}</AppText>
-                <AppText variant="title">{formatRupiah(perPerson)}</AppText>
-              </View>
-            ) : null}
+            <View style={styles.priceRow}>
+              <AppText variant="body" color="textSecondary">{`Minimal per hari (${minHours} jam)`}</AppText>
+              <AppText variant="title">{formatRupiah(ratePerHour * minHours)}</AppText>
+            </View>
             <AppText variant="caption" color="muted">
-              Belum termasuk tiket masuk tempat wisata.
+              Perkiraan untuk wisatawan, belum termasuk tiket masuk. Harga final disepakati langsung dengan agen.
             </AppText>
           </View>
         </View>
@@ -191,10 +178,10 @@ function DetailAgen({ navigation, route }) {
               Hubungi
             </AppText>
           </Pressable>
-          <Pressable onPress={edit} style={({ pressed }) => [styles.btn, styles.btnPrimary, pressed ? styles.pressed : null]} accessibilityRole="button" testID="btn-edit-agent-cta">
-            <Icon name="pencil-outline" size={18} color="white" />
-            <AppText variant="button" color="white">
-              Edit agen
+          <Pressable onPress={confirmDelete} style={({ pressed }) => [styles.btn, styles.btnDanger, pressed ? styles.pressed : null]} accessibilityRole="button" testID="btn-delete-agent">
+            <Icon name="trash-outline" size={18} color="danger" />
+            <AppText variant="button" color="danger">
+              Hapus agen
             </AppText>
           </Pressable>
         </View>
@@ -230,5 +217,5 @@ const styles = StyleSheet.create({
   ctaInner: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: MAX_WIDTH.form, alignSelf: 'center' },
   btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, paddingHorizontal: 16, borderRadius: 16 },
   btnGhost: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.primaryTint },
-  btnPrimary: { backgroundColor: COLORS.primary, ...SHADOW.button },
+  btnDanger: { backgroundColor: COLORS.dangerSoft },
 });

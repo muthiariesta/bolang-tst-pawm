@@ -8,11 +8,7 @@ import IconButton from './IconButton';
 import PlaceImage from './PlaceImage';
 import { COLORS } from '../theme/colors';
 
-// Baris kartu dengan foto kecil: dipakai untuk "Rencana saya" dan "Template publik".
-// onLongPress opsional. onDelete opsional → ikon tempat sampah di kanan kartu (mis. hapus itinerary).
-// metaIcon opsional (mis. 'calendar-outline'); status tampil sebagai badge pil.
-//   <ListRowCard place={coverPlace} title="..." meta="6 Des · 4 tempat" metaIcon="calendar-outline" status={{label:'Draft', tone:'purple'}} />
-function ListRowCard({ place, title, titleIcon, meta, metaIcon, status, onPress, onLongPress, onDelete, testID }) {
+function ListRowCard({ place, title, titleIcon, subtitle, meta, metaIcon, status, onPress, onLongPress, onDelete, testID }) {
   return (
     <Card elevated padding={10} radius={18} onPress={onPress} onLongPress={onLongPress} testID={testID} accessibilityLabel={title}>
       <View style={styles.row}>
@@ -24,6 +20,11 @@ function ListRowCard({ place, title, titleIcon, meta, metaIcon, status, onPress,
             </AppText>
             {titleIcon ? <Icon name={titleIcon} size={14} color="accent" /> : null}
           </View>
+          {subtitle ? (
+            <AppText variant="bodySm" color="textSecondary" numberOfLines={2}>
+              {subtitle}
+            </AppText>
+          ) : null}
           {meta ? (
             <View style={styles.meta}>
               {metaIcon ? <Icon name={metaIcon} size={14} color="textSecondary" /> : null}

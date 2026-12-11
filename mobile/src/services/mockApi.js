@@ -1,11 +1,9 @@
-// API tiruan untuk mode dummy (EXPO_PUBLIC_USE_DUMMY=true).
-// Bentuk respons dibuat sama dengan microservice asli, termasuk aturan penjadwalan
-// yang disederhanakan: nearest neighbor, batas jam per hari, jam buka, RAIN_RISK.
-import { DUMMY_PLACES, DUMMY_TEMPLATES, DUMMY_STORIES, DUMMY_EVENTS, DUMMY_FOOD, DUMMY_AGENTS, DUMMY_USER, DUMMY_PASSWORD } from '../data/dummy';
+import { DUMMY_PLACES, DUMMY_TEMPLATES, DUMMY_STORIES, DUMMY_EVENTS, DUMMY_FOOD, DUMMY_FOOD_DETAILS, DUMMY_AGENTS, DUMMY_APPLICATIONS, DUMMY_EXTRA_USERS, DUMMY_USER, DUMMY_PASSWORD } from '../data/dummy';
 import { RULES } from '../data/constants';
 import { addDays, toISODate, diffDays } from '../utils/format';
 import { getHoursForDate, toMinutes } from '../utils/openingHours';
 import { haversineKm } from '../utils/geo';
+import { dayHoursFromItinerary } from '../utils/agentOrder';
 import { ApiError, friendlyMessage } from './errors';
 
 const DELAY = 450;
@@ -19,7 +17,9 @@ const store = {
   templates: [...DUMMY_TEMPLATES],
   agents: DUMMY_AGENTS.map((a) => ({ ...a })),
   itineraries: [],
-  users: [{ ...DUMMY_USER, password: DUMMY_PASSWORD }],
+  orders: [],
+  applications: DUMMY_APPLICATIONS.map((a) => ({ ...a })),
+  users: [{ ...DUMMY_USER, agent_id: null, password: DUMMY_PASSWORD }, ...DUMMY_EXTRA_USERS.map((u) => ({ ...u, password: DUMMY_PASSWORD }))],
   seq: 1,
 };
 
@@ -176,6 +176,7 @@ function seed() {
   const c = makeItinerary({ ...base, title: 'Susur gua & tebing', start_date: addDays(today, 3), days: 1, place_ids: ['gua-pawon', 'tebing-keraton', 'curug-dago'] }, owner);
   c.needs_refresh = true;
   store.itineraries.push(a, b, c);
+  seedOrders();
 }
 
 // ---- endpoint tiruan --------------------------------------------------------
@@ -196,7 +197,7 @@ export async function register(name, email, password) {
   await wait();
   const mail = String(email).trim().toLowerCase();
   if (store.users.some((u) => u.email === mail)) fail(400, 'EMAIL_TAKEN');
-  const user = { id: `u${store.seq++}`, name, email: mail, role: 'user', password };
+  const user = { id: `u${store.seq++}`, name, email: mail, role: 'user', agent_id: null, password };
   store.users.push(user);
   const { password: _pw, ...safe } = user;
   return safe;
@@ -352,6 +353,15 @@ export async function shareItinerary(token, id) {
     title: it.title,
     days: it.days,
     place_ids: it.day_plans.flatMap((d) => d.stops.map((s) => s.place_snapshot.id)),
+    // tempat makan Xplore disimpan terpisah (usulan backend: templates.meals)
+    meals: (it.meals || []).map((m) => ({
+      xplore_id: m.xplore_id,
+      name: DUMMY_FOOD.find((f) => String(f.id) === String(m.xplore_id))?.name || null,
+      food_type: null,
+      day: diffDays(it.start_date, m.date) + 1,
+      after_place_id: m.after_place_id || null,
+      visit_min: m.visit_min || null,
+    })),
     featured: false,
     partner_label: null,
   };
@@ -397,6 +407,14 @@ export async function getEvents(regionCode, from, to, placeId) {
   ).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// GET /places/{id} Bandung Xplore (bentuk PlaceOut)
+export async function getFoodDetail(id) {
+  await wait(400);
+  const detail = DUMMY_FOOD_DETAILS[id];
+  if (!detail) fail(404, 'NOT_FOUND');
+  return { ...detail };
+}
+
 export async function getNearbyFood(lat, lon) {
   await wait(800);
   return DUMMY_FOOD.map((f) => ({ ...f, distance_m: Math.round(haversineKm({ lat, lon }, f) * 1000) || f.distance_m }))
@@ -406,31 +424,46 @@ export async function getNearbyFood(lat, lon) {
 
 
 // ---- agen ------------------------------------------------------------------
-const PUBLIC_AGENT_KEYS = ['id', 'name', 'services', 'vehicle', 'capacity', 'price_guide_per_day', 'price_transport'];
-const publicAgent = (a) => Object.fromEntries(PUBLIC_AGENT_KEYS.map((k) => [k, a[k]]));
-const agentPrice = (a) => Math.min(...a.services.map((s) => (s === 'pemandu' ? a.price_guide_per_day : a.price_transport)).filter((p) => p != null));
+// Meniru Bolang API v1.4.0: tarif per jam + minimal jam (min_hours), admin hanya memoderasi (hapus),
+// agen baru lewat pengajuan, pesanan di /bookings dan /agent/bookings.
+const LEGACY_HOURS = 8;
+const PUBLIC_AGENT_KEYS = ['id', 'name', 'services', 'vehicle', 'capacity', 'price_guide_per_hour', 'price_transport_per_hour', 'min_hours'];
+const publicAgent = (a) => ({
+  ...Object.fromEntries(PUBLIC_AGENT_KEYS.map((k) => [k, a[k] ?? null])),
+  price_guide_per_day: a.price_guide_per_hour == null ? null : a.price_guide_per_hour * LEGACY_HOURS,
+  price_transport: a.price_transport_per_hour == null ? null : a.price_transport_per_hour * LEGACY_HOURS,
+});
+const rateOf = (a, services = a.services) => services.reduce((s, x) => s + ((x === 'pemandu' ? a.price_guide_per_hour : a.price_transport_per_hour) || 0), 0);
+const cheapest = (a) => Math.min(...a.services.map((x) => (x === 'pemandu' ? a.price_guide_per_hour : a.price_transport_per_hour)).filter((p) => p != null), 1e12);
 const normalizeWa = (v) => {
   let d = String(v || '').replace(/\D/g, '');
   if (d.startsWith('0')) d = `62${d.slice(1)}`;
   return d;
 };
+const requireAdmin = (token) => {
+  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+};
+const OPEN = ['menunggu', 'diterima'];
 
+// Sama dengan _clean_agent di server: kosongkan field layanan yang tidak dipilih, wajibkan yang dipilih
 function cleanAgent(d) {
   const out = { ...d, services: [...new Set(d.services || [])].sort() };
-  if (!out.services.includes('pemandu')) out.price_guide_per_day = null;
-  if (!out.services.includes('transportasi')) Object.assign(out, { vehicle: null, capacity: null, price_transport: null });
-  if (!out.name || !out.whatsapp || !out.services.length) fail(422, 'VALIDATION_ERROR');
+  if (!out.services.length || !out.name || !out.whatsapp) fail(422, 'VALIDATION_ERROR');
+  if (!out.services.includes('pemandu')) out.price_guide_per_hour = null;
+  else if (out.price_guide_per_hour == null) fail(422, 'VALIDATION_ERROR');
+  if (!out.services.includes('transportasi')) Object.assign(out, { vehicle: null, capacity: null, price_transport_per_hour: null });
+  else if (!out.vehicle || !out.capacity || out.price_transport_per_hour == null) fail(422, 'VALIDATION_ERROR');
   out.whatsapp = normalizeWa(out.whatsapp);
+  if (out.whatsapp.length < 10 || out.whatsapp.length > 15) fail(422, 'VALIDATION_ERROR');
+  out.min_hours = Number(out.min_hours) || 4;
   return out;
 }
 
-// Sama dengan backend: urut dari harga termurah (harga layanan yang difilter)
 export async function getAgents({ service } = {}) {
   await wait();
-  const price = (a) => (service ? (service === 'pemandu' ? a.price_guide_per_day : a.price_transport) : agentPrice(a));
   const items = store.agents
     .filter((a) => !service || a.services.includes(service))
-    .sort((a, b) => price(a) - price(b) || a.name.localeCompare(b.name))
+    .sort((a, b) => (service ? rateOf(a, [service]) - rateOf(b, [service]) : cheapest(a) - cheapest(b)) || a.name.localeCompare(b.name))
     .map(publicAgent);
   return { data: items, page: 1, total: items.length };
 }
@@ -452,34 +485,258 @@ export async function contactAgent(token, id, { people } = {}) {
 
 export async function adminGetAgents(token) {
   await wait();
-  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
-  const items = [...store.agents].sort((a, b) => a.name.localeCompare(b.name));
+  requireAdmin(token);
+  const items = [...store.agents].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ ...publicAgent(a), whatsapp: a.whatsapp, user_id: a.user_id ?? null, leads: { contact: 0, select: 0 } }));
   return { data: items, page: 1, total: items.length };
 }
 
-export async function createAgent(token, body) {
-  await wait();
-  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
-  const agent = cleanAgent({ ...body, id: `agt_${Date.now().toString(16).slice(-8)}` });
-  store.agents.push(agent);
-  return agent;
-}
-
-export async function updateAgent(token, id, patch) {
-  await wait();
-  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
-  const i = store.agents.findIndex((a) => a.id === id);
-  if (i < 0) fail(404, 'NOT_FOUND');
-  store.agents[i] = cleanAgent({ ...store.agents[i], ...patch });
-  return store.agents[i];
-}
-
+// Moderasi: ditolak bila agen masih punya pesanan menunggu/diterima
 export async function deleteAgent(token, id) {
   await wait();
-  if (userFromToken(token).role !== 'admin') fail(403, 'FORBIDDEN');
+  requireAdmin(token);
   if (!store.agents.some((a) => a.id === id)) fail(404, 'NOT_FOUND');
+  if (store.orders.some((o) => o.agent_id === id && OPEN.includes(o.status))) fail(409, 'AGENT_HAS_ACTIVE_BOOKINGS');
   store.agents = store.agents.filter((a) => a.id !== id);
-  store.itineraries.forEach((it) => {
-    if (it.agent_id === id) it.agent_id = null;
+  store.users.forEach((u) => {
+    if (u.agent_id === id) u.agent_id = null;
   });
+}
+
+// ---- pengajuan jadi agen -----------------------------------------------------
+const applicationOut = ({ email, user_name: userName, ...rest }, withUser = false) => (withUser ? { ...rest, email, user_name: userName } : rest);
+
+// POST /agent-applications (isian AgentIn), status awal ditinjau
+export async function submitAgentApplication(token, body) {
+  await wait(700);
+  const user = userFromToken(token);
+  const data = cleanAgent(body);
+  if (user.agent_id) fail(400, 'ALREADY_AGENT');
+  if (store.applications.some((a) => a.user_id === user.id && a.status === 'ditinjau')) fail(400, 'APPLICATION_PENDING');
+  const app = { id: `ap_${store.seq++}`, user_id: user.id, status: 'ditinjau', data, created_at: new Date().toISOString(), reject_reason: null, agent_id: null, reviewed_at: null, email: user.email, user_name: user.name };
+  store.applications.unshift(app);
+  return applicationOut(app);
+}
+
+// GET /agent-applications/me: pengajuan terbaru, atau 404 NOT_FOUND bila belum pernah mengajukan
+export async function getMyAgentApplication(token) {
+  await wait(250);
+  const user = userFromToken(token);
+  const app = store.applications.find((a) => a.user_id === user.id);
+  if (!app) fail(404, 'NOT_FOUND');
+  return applicationOut(app);
+}
+
+export async function adminGetApplications(token, { status } = {}) {
+  await wait();
+  requireAdmin(token);
+  const items = store.applications.filter((a) => !status || a.status === status).map((a) => applicationOut(a, true));
+  return { data: items, page: 1, total: items.length };
+}
+
+// PATCH /admin/agent-applications/{id} { action: setujui | tolak, reason? }
+export async function reviewApplication(token, id, { action, reason } = {}) {
+  await wait(600);
+  requireAdmin(token);
+  const app = store.applications.find((a) => a.id === id);
+  if (!app) fail(404, 'NOT_FOUND');
+  if (app.status !== 'ditinjau') fail(400, 'INVALID_STATUS');
+  if (action === 'tolak') {
+    if (!reason) fail(422, 'VALIDATION_ERROR');
+    Object.assign(app, { status: 'ditolak', reject_reason: reason });
+  } else {
+    const u = store.users.find((x) => x.id === app.user_id);
+    if (u?.agent_id) fail(400, 'ALREADY_AGENT');
+    const agentId = `agt_${Date.now().toString(16).slice(-8)}`;
+    store.agents.push({ ...app.data, id: agentId, user_id: app.user_id });
+    if (u) u.agent_id = agentId;
+    Object.assign(app, { status: 'disetujui', agent_id: agentId });
+  }
+  app.reviewed_at = new Date().toISOString();
+  return applicationOut(app);
+}
+
+// ---- pesanan jasa agen (/bookings) -------------------------------------------
+// Perkiraan sama dengan _estimate di server: jam tiap hari dari day_start sampai stop terakhir selesai
+// (dibulatkan ke atas per 30 menit), minimal min_hours agen, × tarif per jam layanan yang dipilih.
+function estimateFor(it, agent, services) {
+  const rate = rateOf(agent, services);
+  const days = dayHoursFromItinerary(it).map((d) => ({ date: d.date, start: d.start, end: d.end, hours: d.hours, billed_hours: Math.max(d.hours, agent.min_hours) }));
+  const total_hours = days.reduce((s, d) => s + d.billed_hours, 0);
+  return { rate_per_hour: rate, min_hours: agent.min_hours, days, total_hours, total: Math.round(total_hours * rate), note: 'Perkiraan. Harga final disepakati langsung dengan agen.' };
+}
+
+function bookingOut(o, { forAgent = false } = {}) {
+  const shared = o.status === 'diterima' || o.status === 'selesai';
+  const { user_id: userId, ...rest } = o;
+  if (!forAgent) {
+    const a = store.agents.find((x) => x.id === o.agent_id);
+    return { ...rest, user_id: userId, agent: a ? { ...publicAgent(a), whatsapp: shared ? a.whatsapp : null } : null };
+  }
+  const it = store.itineraries.find((i) => i.id === o.itinerary_id);
+  const u = store.users.find((x) => x.id === userId);
+  return {
+    ...rest,
+    whatsapp: shared ? o.whatsapp : null,
+    traveler_name: u?.name || null,
+    itinerary: it
+      ? {
+          start_date: it.start_date,
+          days: it.days,
+          travel_mode: it.travel_mode,
+          day_plans: (it.day_plans || []).map((d) => ({ date: d.date, places: (d.stops || []).map((s) => ({ name: s.place_snapshot?.name || s.name, start_time: s.start_time || s.arrival_time, departure_time: s.departure_time })) })),
+        }
+      : null,
+  };
+}
+
+function ownBooking(token, id) {
+  const user = userFromToken(token);
+  const o = store.orders.find((x) => x.id === id);
+  if (!o) fail(404, 'NOT_FOUND');
+  if (o.user_id !== user.id) fail(403, 'FORBIDDEN');
+  return o;
+}
+
+function myAgent(token) {
+  const user = userFromToken(token);
+  const a = store.agents.find((x) => x.user_id === user.id || x.id === user.agent_id);
+  if (!a) fail(403, 'NOT_AGENT');
+  return a;
+}
+
+function agentBooking(token, id) {
+  const a = myAgent(token);
+  const o = store.orders.find((x) => x.id === id);
+  if (!o) fail(404, 'NOT_FOUND');
+  if (o.agent_id !== a.id) fail(403, 'FORBIDDEN');
+  return o;
+}
+
+function makeBooking(user, it, agent, body) {
+  const services = [...new Set(body.services || agent.services)].sort();
+  const now = new Date().toISOString();
+  return {
+    id: `bk_${(store.seq++).toString(16).padStart(10, '0')}`,
+    itinerary_id: it.id,
+    user_id: user.id,
+    agent_id: agent.id,
+    services,
+    people: Number(body.people) || 1,
+    pickup_point: body.pickup_point || '',
+    pickup_time: body.pickup_time || '08:00',
+    whatsapp: normalizeWa(body.whatsapp),
+    note: body.note || null,
+    status: 'menunggu',
+    estimate: estimateFor(it, agent, services),
+    reject_reason: null,
+    final_price: null,
+    payment_status: 'belum',
+    paid_amount: 0,
+    payment_note: null,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+// POST /bookings
+export async function createBooking(token, body) {
+  seed();
+  await wait(700);
+  const user = userFromToken(token);
+  const it = store.itineraries.find((i) => i.id === body.itinerary_id);
+  if (!it) fail(404, 'NOT_FOUND');
+  if (it.owner_id !== user.id) fail(403, 'FORBIDDEN');
+  const agent = store.agents.find((a) => a.id === body.agent_id);
+  if (!agent) fail(404, 'AGENT_NOT_FOUND');
+  if (agent.user_id === user.id) fail(400, 'OWN_AGENT');
+  if (!body.whatsapp || !body.pickup_point || String(body.pickup_point).length < 3 || !body.people) fail(422, 'VALIDATION_ERROR');
+  const services = body.services || agent.services;
+  if (services.includes('transportasi') && agent.capacity && Number(body.people) > agent.capacity) fail(422, 'OVER_CAPACITY');
+  if (store.orders.some((o) => o.itinerary_id === it.id && OPEN.includes(o.status))) fail(400, 'BOOKING_EXISTS');
+  const booking = makeBooking(user, it, agent, body);
+  if (!booking.estimate.days.length) fail(400, 'EMPTY_ITINERARY');
+  store.orders.unshift(booking);
+  it.agent_id = agent.id;
+  return bookingOut(booking);
+}
+
+// GET /bookings?itinerary_id=
+export async function getBookings(token, { itinerary_id: itineraryId } = {}) {
+  seed();
+  await wait(300);
+  const user = userFromToken(token);
+  const items = store.orders.filter((o) => o.user_id === user.id && (!itineraryId || o.itinerary_id === itineraryId)).map((o) => bookingOut(o));
+  return { data: items, page: 1, total: items.length };
+}
+
+// PATCH /bookings/{id} { status: 'dibatalkan' }
+export async function patchBooking(token, id, { status } = {}) {
+  await wait(400);
+  const o = ownBooking(token, id);
+  if (status !== 'dibatalkan') fail(422, 'VALIDATION_ERROR');
+  if (!OPEN.includes(o.status)) fail(400, 'INVALID_STATUS');
+  o.status = 'dibatalkan';
+  o.updated_at = new Date().toISOString();
+  return bookingOut(o);
+}
+
+// GET /agent/bookings?status=menunggu|diterima|riwayat
+export async function getAgentBookings(token, { status } = {}) {
+  seed();
+  await wait();
+  const a = myAgent(token);
+  const mine = store.orders.filter((o) => o.agent_id === a.id);
+  const rows = mine.filter((o) => (status === 'riwayat' ? !OPEN.includes(o.status) : !status || o.status === status));
+  const counts = mine.reduce((m, o) => ({ ...m, [o.status]: (m[o.status] || 0) + 1 }), {});
+  return { data: rows.map((o) => bookingOut(o, { forAgent: true })), page: 1, total: rows.length, counts };
+}
+
+// PATCH /agent/bookings/{id} { action: terima | tolak | selesai, reason? }
+export async function agentActBooking(token, id, { action, reason } = {}) {
+  await wait(500);
+  const o = agentBooking(token, id);
+  const allowed = { terima: 'menunggu', tolak: 'menunggu', selesai: 'diterima' }[action];
+  if (!allowed) fail(422, 'VALIDATION_ERROR');
+  if (o.status !== allowed) fail(400, 'INVALID_STATUS');
+  if (action === 'tolak' && !reason) fail(422, 'VALIDATION_ERROR');
+  o.status = { terima: 'diterima', tolak: 'ditolak', selesai: 'selesai' }[action];
+  o.reject_reason = action === 'tolak' ? reason : null;
+  o.updated_at = new Date().toISOString();
+  return bookingOut(o, { forAgent: true });
+}
+
+// PATCH /agent/bookings/{id}/payment { payment_status, final_price?, paid_amount?, note? }
+export async function agentBookingPayment(token, id, { payment_status: status, final_price: finalPrice, paid_amount: paidAmount, note } = {}) {
+  await wait(500);
+  const o = agentBooking(token, id);
+  if (!['diterima', 'selesai'].includes(o.status)) fail(400, 'INVALID_STATUS');
+  if (!['belum', 'dp', 'lunas'].includes(status)) fail(422, 'VALIDATION_ERROR');
+  const price = finalPrice != null ? finalPrice : o.final_price || o.estimate.total;
+  let paid = 0;
+  if (status === 'lunas') paid = price;
+  else if (status === 'dp') {
+    if (!paidAmount || paidAmount >= price) fail(422, 'VALIDATION_ERROR');
+    paid = paidAmount;
+  }
+  Object.assign(o, { final_price: price, payment_status: status, paid_amount: paid, payment_note: note ?? null, updated_at: new Date().toISOString() });
+  return bookingOut(o, { forAgent: true });
+}
+
+// Contoh pesanan untuk akun agen demo (Sora Trip Bandung) dari akun demo utama
+let ordersSeeded = false;
+function seedOrders() {
+  if (ordersSeeded) return;
+  ordersSeeded = true;
+  const owner = store.users[0];
+  const [a, b, c] = store.itineraries.slice(-3);
+  const sora = store.agents.find((x) => x.id === 'agt_sora');
+  if (!sora) return;
+  const base = { whatsapp: '081234567890', people: 4, pickup_time: '07:30', pickup_point: 'Stasiun Bandung, pintu selatan', note: 'Ada 1 orang tua, mohon jalan santai.' };
+  const mk = (it, extra) => ({ ...makeBooking(owner, it, sora, base), ...extra });
+  if (a) store.orders.push(mk(a, { id: 'bk_seed1' }));
+  if (b) {
+    const done = mk(b, { id: 'bk_seed2', status: 'selesai', payment_status: 'lunas' });
+    store.orders.push({ ...done, final_price: done.estimate.total, paid_amount: done.estimate.total });
+  }
+  if (c) store.orders.push(mk(c, { id: 'bk_seed3', status: 'ditolak', reject_reason: 'Jadwal di tanggal itu sudah penuh' }));
 }

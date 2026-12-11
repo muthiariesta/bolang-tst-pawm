@@ -1,7 +1,3 @@
-// Kategori Katalog Tempat. `key` = nilai field `category` di database backend (seed places.json).
-// `tone` mengikuti variabel alias category/* di Figma:
-// air & danau → biru, sejarah & budaya → ungu, kawah & hiburan → amber, alam terbuka → hijau.
-// Urutan di sini = urutan chip dan pilihan di pop-up Filter.
 export const CATEGORIES = [
   { key: 'danau', label: 'Danau', tone: 'blue', icon: 'boat-outline', image: 'kawah' },
   { key: 'kawah', label: 'Kawah', tone: 'amber', icon: 'flame-outline', image: 'kawah' },
@@ -47,7 +43,6 @@ export function getCategoryLabel(key) {
   return getCategory(key).label;
 }
 
-// Chip "Ruang terbuka" memakai field `outdoor`, bukan kategori.
 export const OUTDOOR_FILTER = { key: '__outdoor', label: 'Ruang terbuka' };
 export const ALL_FILTER = { key: '__all', label: 'Semua' };
 // Chip "Kuliner" di Jelajahi: hanya kuliner dari Xplor Bandung (Figma 23).
