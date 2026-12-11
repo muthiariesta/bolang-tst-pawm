@@ -3,7 +3,7 @@
   "info": {
     "title": "Bolang API",
     "description": "Penyusun itinerary wisata N hari di Bandung Raya, dengan Katalog Tempat sendiri.\n\n**Akses**\n- Baca publik (katalog, cuaca, rute, template): tanpa auth, 60 permintaan/menit per IP.\n- Aksi pengguna (itinerary): `Authorization: Bearer <JWT>` dari `POST /api/auth/login`.\n- Admin (tambah tempat, kelola API key): JWT akun berperan `admin`.\n- Server ke server: header `X-API-Key: jr_...`, kuota 60/menit per key. Minta key ke tim Bolang.\n\nGalat: `{\"error\":\"KODE\",\"message\":\"...\"}`. Daftar: `{\"data\":[...],\"page\":1,\"total\":N}`.",
-    "version": "1.3.0"
+    "version": "1.4.0"
   },
   "paths": {
     "/api/health": {
@@ -1010,6 +1010,26 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cari nama tempat yang dilewati atau judul template",
+              "title": "Q"
+            },
+            "description": "Cari nama tempat yang dilewati atau judul template"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -1227,48 +1247,6 @@
             "HTTPBearer": []
           }
         ]
-      },
-      "post": {
-        "tags": [
-          "admin"
-        ],
-        "summary": "Tambah agen mitra (JWT admin)",
-        "operationId": "create_agent_api_admin_agents_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/admin/agents/{agent_id}": {
@@ -1331,7 +1309,7 @@
           "admin"
         ],
         "summary": "Hapus agen (JWT admin)",
-        "description": "Itinerary yang memilih agen ini kembali tanpa agen. Catatan lead tetap disimpan untuk laporan.",
+        "description": "Untuk moderasi. Ditolak jika agen masih punya pesanan menunggu atau diterima. Itinerary yang memilih agen ini\nkembali tanpa agen, catatan lead tetap disimpan, dan akun pemiliknya bisa mengajukan diri lagi.",
         "operationId": "delete_agent_api_admin_agents__agent_id__delete",
         "security": [
           {
@@ -1366,19 +1344,406 @@
         }
       }
     },
-    "/api/admin/templates": {
+    "/api/itineraries/{iid}/agents": {
+      "get": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Semua agen beserta perkiraan biaya untuk itinerary ini (JWT pemilik)",
+        "description": "Agen melayani semua rencana. Urut dari perkiraan total termurah. Agen sendiri yang menolak pesanan di luar\njangkauan layanannya.",
+        "operationId": "agents_for_itinerary_api_itineraries__iid__agents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pemandu",
+                    "transportasi"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings": {
       "post": {
         "tags": [
-          "admin"
+          "pesanan agen"
         ],
-        "summary": "Buat template mitra (JWT admin)",
-        "description": "Template yang dibuat tim Bolang untuk mitra (pengelola wisata, dinas pariwisata). Dengan `featured`, template\ntampil paling atas di GET /templates; dengan `partner_label`, tampil berlabel mitra (`sponsored: true`).",
-        "operationId": "create_partner_template_api_admin_templates_post",
+        "summary": "Pesan jasa agen untuk itinerary (JWT pemilik)",
+        "description": "Status awal menunggu. Satu itinerary hanya boleh punya satu pesanan yang masih menunggu atau diterima.",
+        "operationId": "create_booking_api_bookings_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Pesanan agen milik sendiri (JWT)",
+        "operationId": "my_bookings_api_bookings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "itinerary_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Itinerary Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings/{bid}": {
+      "patch": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Batalkan pesanan (JWT pemesan)",
+        "operationId": "cancel_booking_api_bookings__bid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/bookings": {
+      "get": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Pesanan masuk untuk agen milik akun ini (JWT agen)",
+        "operationId": "agent_bookings_api_agent_bookings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "menunggu",
+                    "diterima",
+                    "riwayat"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "riwayat = selesai, ditolak, dan dibatalkan",
+              "title": "Status"
+            },
+            "description": "riwayat = selesai, ditolak, dan dibatalkan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/bookings/{bid}": {
+      "patch": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Terima, tolak, atau tandai selesai (JWT agen)",
+        "description": "menunggu -> diterima atau ditolak (wajib alasan); diterima -> selesai. Setelah diterima, nomor WhatsApp\nwisatawan ikut dikirim ke agen dan nomor agen ke wisatawan.",
+        "operationId": "agent_act_api_agent_bookings__bid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/bookings/{bid}/payment": {
+      "patch": {
+        "tags": [
+          "pesanan agen"
+        ],
+        "summary": "Catat harga disepakati dan status bayar (JWT agen)",
+        "description": "Hanya untuk pesanan berstatus diterima atau selesai. Status pembayaran terpisah dari status pesanan, jadi\nagen bisa mencatat DP sebelum berangkat dan pelunasan setelah perjalanan.",
+        "operationId": "agent_payment_api_agent_bookings__bid__payment_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-applications": {
+      "post": {
+        "tags": [
+          "pengajuan agen"
+        ],
+        "summary": "Ajukan diri menjadi agen dengan akun yang sama (JWT)",
+        "description": "Isian sama dengan data agen. Status awal ditinjau. Setelah admin menyetujui, akun ini mendapat agent_id di\nGET /auth/me dan bisa memakai endpoint /agent/bookings. Email dan kata sandi tidak berubah.",
+        "operationId": "apply_agent_api_agent_applications_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateIn"
+                "$ref": "#/components/schemas/AgentIn"
               }
             }
           },
@@ -1411,12 +1776,149 @@
         ]
       }
     },
+    "/api/agent-applications/me": {
+      "get": {
+        "tags": [
+          "pengajuan agen"
+        ],
+        "summary": "Pengajuan agen terbaru milik akun ini (JWT)",
+        "operationId": "my_application_api_agent_applications_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/agent-applications": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Daftar pengajuan agen (JWT admin)",
+        "operationId": "list_applications_api_admin_agent_applications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ditinjau",
+                    "disetujui",
+                    "ditolak"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/agent-applications/{app_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Setujui atau tolak pengajuan agen (JWT admin)",
+        "description": "Setujui: data agen dibuat dan ditautkan ke akun pemohon. Tolak: alasan wajib dan tampil ke pemohon.",
+        "operationId": "review_application_api_admin_agent_applications__app_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "App Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/templates/{tid}": {
       "patch": {
         "tags": [
           "admin"
         ],
-        "summary": "Ubah template: unggulan, label mitra, judul (JWT admin)",
+        "summary": "Ubah judul atau deskripsi template (JWT admin)",
         "operationId": "patch_template_api_admin_templates__tid__patch",
         "security": [
           {
@@ -1470,7 +1972,7 @@
           "admin"
         ],
         "summary": "Hapus template, termasuk yang dibagikan pengguna (JWT admin)",
-        "description": "Untuk moderasi: template mitra maupun template yang dirilis pengguna lewat /itineraries/{id}/share.\nItinerary asal pengguna tidak ikut terhapus.",
+        "description": "Untuk moderasi template yang dibagikan pengguna lewat /itineraries/{id}/share.\nItinerary asal pengguna tidak ikut terhapus.",
         "operationId": "delete_template_api_admin_templates__tid__delete",
         "security": [
           {
@@ -1699,6 +2201,38 @@
         ],
         "title": "AddPlaceIn"
       },
+      "AgentAction": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "terima",
+              "tolak",
+              "selesai"
+            ],
+            "title": "Action"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Wajib untuk tolak, misalnya: Jadwal di tanggal itu sudah penuh; Pemandu atau armada tidak tersedia; Rute di luar jangkauan layanan; Alasan lain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "AgentAction"
+      },
       "AgentIn": {
         "properties": {
           "name": {
@@ -1706,7 +2240,7 @@
             "maxLength": 80,
             "minLength": 2,
             "title": "Name",
-            "description": "Nama agen",
+            "description": "Nama agen atau usaha",
             "examples": [
               "Sora Trip Bandung"
             ]
@@ -1715,7 +2249,7 @@
             "type": "string",
             "pattern": "^\\+?[0-9 -]{9,20}$",
             "title": "Whatsapp",
-            "description": "Nomor WhatsApp",
+            "description": "Nomor WhatsApp usaha",
             "examples": [
               "0812-2345-6789"
             ]
@@ -1773,6 +2307,51 @@
               6
             ]
           },
+          "price_guide_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Guide Per Hour",
+            "description": "Rupiah per jam. Wajib untuk pemandu",
+            "examples": [
+              30000
+            ]
+          },
+          "price_transport_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Transport Per Hour",
+            "description": "Rupiah per jam. Wajib untuk transportasi",
+            "examples": [
+              50000
+            ]
+          },
+          "min_hours": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Min Hours",
+            "description": "Minimal jam yang ditagih per hari perjalanan",
+            "default": 4,
+            "examples": [
+              4
+            ]
+          },
           "price_guide_per_day": {
             "anyOf": [
               {
@@ -1785,10 +2364,8 @@
               }
             ],
             "title": "Price Guide Per Day",
-            "description": "Rupiah per hari. Wajib untuk pemandu",
-            "examples": [
-              250000
-            ]
+            "description": "Versi lama. Dibagi 8 jam kalau tarif per jam kosong",
+            "deprecated": true
           },
           "price_transport": {
             "anyOf": [
@@ -1802,10 +2379,8 @@
               }
             ],
             "title": "Price Transport",
-            "description": "Rupiah per hari. Wajib untuk transportasi",
-            "examples": [
-              450000
-            ]
+            "description": "Versi lama (per hari). Dibagi 8 jam kalau tarif per jam kosong",
+            "deprecated": true
           }
         },
         "type": "object",
@@ -1815,7 +2390,7 @@
           "services"
         ],
         "title": "AgentIn",
-        "description": "Isi form \"Tambah Agen Wisata\". Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib\nkalau layanan transportasi dipilih; field layanan yang tidak dipilih dikosongkan otomatis."
+        "description": "Isi form \"Tambah Agen Wisata\" atau pengajuan agen. Agen melayani semua rencana; agen sendiri yang menolak\npesanan di luar jangkauannya. Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib\nkalau layanan transportasi dipilih; field layanan yang tidak dipilih dikosongkan otomatis."
       },
       "AgentPatch": {
         "properties": {
@@ -1889,6 +2464,45 @@
             ],
             "title": "Capacity"
           },
+          "price_guide_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Guide Per Hour"
+          },
+          "price_transport_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Transport Per Hour"
+          },
+          "min_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Hours"
+          },
           "price_guide_per_day": {
             "anyOf": [
               {
@@ -1900,7 +2514,8 @@
                 "type": "null"
               }
             ],
-            "title": "Price Guide Per Day"
+            "title": "Price Guide Per Day",
+            "deprecated": true
           },
           "price_transport": {
             "anyOf": [
@@ -1913,11 +2528,150 @@
                 "type": "null"
               }
             ],
-            "title": "Price Transport"
+            "title": "Price Transport",
+            "deprecated": true
           }
         },
         "type": "object",
         "title": "AgentPatch"
+      },
+      "ApplicationAction": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "setujui",
+              "tolak"
+            ],
+            "title": "Action"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Wajib untuk tolak"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "ApplicationAction"
+      },
+      "BookingIn": {
+        "properties": {
+          "itinerary_id": {
+            "type": "string",
+            "title": "Itinerary Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pemandu",
+                    "transportasi"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services",
+            "description": "Kosong = semua layanan agen"
+          },
+          "people": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "People",
+            "examples": [
+              4
+            ]
+          },
+          "pickup_point": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Pickup Point",
+            "examples": [
+              "Stasiun Bandung, pintu selatan"
+            ]
+          },
+          "pickup_time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Pickup Time",
+            "examples": [
+              "07:30"
+            ]
+          },
+          "whatsapp": {
+            "type": "string",
+            "pattern": "^\\+?[0-9 -]{9,20}$",
+            "title": "Whatsapp",
+            "description": "Nomor wisatawan. Baru terlihat oleh agen setelah pesanan diterima",
+            "examples": [
+              "0812-3456-7890"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "examples": [
+              "Ada 1 orang tua, mohon jalan santai."
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "itinerary_id",
+          "agent_id",
+          "people",
+          "pickup_point",
+          "pickup_time",
+          "whatsapp"
+        ],
+        "title": "BookingIn"
+      },
+      "BookingPatch": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "dibatalkan",
+            "title": "Status",
+            "description": "Wisatawan hanya bisa membatalkan pesanan yang belum selesai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "BookingPatch"
       },
       "ContactIn": {
         "properties": {
@@ -2243,6 +2997,69 @@
         ],
         "title": "MealPlace",
         "description": "Salinan data tempat makan Bandung Xplore. Diisi oleh layanan integrasi Bolang, bukan diambil oleh core."
+      },
+      "PaymentIn": {
+        "properties": {
+          "payment_status": {
+            "type": "string",
+            "enum": [
+              "belum",
+              "dp",
+              "lunas"
+            ],
+            "title": "Payment Status",
+            "description": "belum = belum dibayar, dp = uang muka, lunas"
+          },
+          "final_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Price",
+            "description": "Harga yang disepakati. Kosong = harga sebelumnya atau perkiraan"
+          },
+          "paid_amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Amount",
+            "description": "Wajib untuk dp. Untuk lunas otomatis sama dengan final_price"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "examples": [
+              "DP lewat transfer, 10 Des"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_status"
+        ],
+        "title": "PaymentIn",
+        "description": "Pembayaran terjadi di luar aplikasi. Agen mencatat hasilnya di sini supaya wisatawan juga melihatnya."
       },
       "Photo": {
         "properties": {
@@ -2699,79 +3516,6 @@
         ],
         "title": "RouteIn"
       },
-      "TemplateIn": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 3,
-            "title": "Title",
-            "examples": [
-              "Jejak Sejarah Bandung Kota"
-            ]
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "days": {
-            "type": "integer",
-            "maximum": 7.0,
-            "minimum": 1.0,
-            "title": "Days"
-          },
-          "place_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 30,
-            "minItems": 1,
-            "title": "Place Ids",
-            "examples": [
-              [
-                "gedung-sate",
-                "museum-geologi"
-              ]
-            ]
-          },
-          "featured": {
-            "type": "boolean",
-            "title": "Featured",
-            "default": true
-          },
-          "partner_label": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 60
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partner Label",
-            "examples": [
-              "Rekomendasi Disbudpar Jabar"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "title",
-          "days",
-          "place_ids"
-        ],
-        "title": "TemplateIn"
-      },
       "TemplatePatch": {
         "properties": {
           "title": {
@@ -2798,30 +3542,6 @@
               }
             ],
             "title": "Description"
-          },
-          "featured": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Featured"
-          },
-          "partner_label": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 60
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partner Label",
-            "description": "null = hapus label mitra"
           }
         },
         "type": "object",

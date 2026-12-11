@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import urllib.parse
 import logging
@@ -117,7 +118,10 @@ class Login(BaseModel):
 
 
 def user_out(u):
-    return {"id": u["id"], "email": u["email"], "name": u["name"], "role": u["role"]}
+    """agent_id terisi kalau akun ini pemilik agen (pengajuan agen disetujui). Aplikasi memakainya untuk mode Agen."""
+    with db.conn() as c:
+        a = c.execute("SELECT id FROM agents WHERE user_id=?", (u["id"],)).fetchone()
+    return {"id": u["id"], "email": u["email"], "name": u["name"], "role": u["role"], "agent_id": a["id"] if a else None}
 
 
 @r.post("/auth/register", status_code=201, tags=["auth"], summary="Daftar akun (peran user)")
@@ -452,7 +456,7 @@ def _agent_brief(agent_id):
     if not a:
         return None
     a = db.agent_dict(a)
-    return {k: a[k] for k in ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")}
+    return _agent_public(a)
 
 
 def _out(row, catalog):
@@ -666,12 +670,20 @@ def _template_out(t, catalog):
 
 @r.get("/templates", tags=["templates"], summary="Template publik (tanpa data pribadi)")
 def list_templates(place_id: Optional[str] = None, days: Optional[int] = Query(None, ge=1, le=7),
+                   q: Optional[str] = Query(None, min_length=2, max_length=60,
+                                            description="Cari nama tempat yang dilewati atau judul template"),
                    page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100)):
     with db.conn() as c:
         catalog = db.all_places(c)
-        rows = c.execute("SELECT * FROM templates ORDER BY featured DESC, created_at DESC").fetchall()
-    items = [t for t in rows
-             if (place_id is None or place_id in json.loads(t["place_ids"])) and (days is None or t["days"] == days)]
+        rows = c.execute("SELECT * FROM templates ORDER BY created_at DESC").fetchall()
+
+    def hit(t):
+        if not q:
+            return True
+        words = [catalog[i]["name"] for i in json.loads(t["place_ids"]) if i in catalog] + [t["title"] or ""]
+        return q.lower() in " ".join(words).lower()
+    items = [t for t in rows if (place_id is None or place_id in json.loads(t["place_ids"]))
+             and (days is None or t["days"] == days) and hit(t)]
     return {"data": [_template_out(t, catalog) for t in items[(page - 1) * limit: page * limit]],
             "page": page, "total": len(items)}
 
@@ -690,28 +702,39 @@ def _normalize_wa(v: str) -> str:
     return d
 
 
-AGENT_COLS = ("name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")
-GUIDE_FIELDS = ("price_guide_per_day",)
-TRANSPORT_FIELDS = ("vehicle", "capacity", "price_transport")
-FIELD_LABEL = {"price_guide_per_day": "harga pemandu per hari", "vehicle": "kendaraan", "capacity": "kapasitas",
-               "price_transport": "harga transportasi"}
+AGENT_COLS = ("name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_hour",
+              "price_transport_per_hour", "min_hours")
+GUIDE_FIELDS = ("price_guide_per_hour",)
+TRANSPORT_FIELDS = ("vehicle", "capacity", "price_transport_per_hour")
+FIELD_LABEL = {"price_guide_per_hour": "tarif pemandu per jam", "vehicle": "kendaraan", "capacity": "kapasitas",
+               "price_transport_per_hour": "tarif transportasi per jam"}
+LEGACY_HOURS = 8  # harga per hari versi lama dianggap 8 jam kerja
+PRICE = dict(ge=0, le=10_000_000)
 
 
 class AgentIn(BaseModel):
-    """Isi form "Tambah Agen Wisata". Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib
+    """Isi form "Tambah Agen Wisata" atau pengajuan agen. Agen melayani semua rencana; agen sendiri yang menolak
+    pesanan di luar jangkauannya. Field pemandu wajib kalau layanan pemandu dipilih, field transportasi wajib
     kalau layanan transportasi dipilih; field layanan yang tidak dipilih dikosongkan otomatis."""
-    name: str = Field(min_length=2, max_length=80, description="Nama agen", examples=["Sora Trip Bandung"])
-    whatsapp: str = Field(pattern=WA, description="Nomor WhatsApp", examples=["0812-2345-6789"])
+    name: str = Field(min_length=2, max_length=80, description="Nama agen atau usaha", examples=["Sora Trip Bandung"])
+    whatsapp: str = Field(pattern=WA, description="Nomor WhatsApp usaha", examples=["0812-2345-6789"])
     services: List[SERVICES] = Field(min_length=1, description="pemandu, transportasi, atau keduanya",
                                      examples=[["pemandu", "transportasi"]])
     vehicle: Optional[str] = Field(default=None, min_length=2, max_length=40, description="Wajib untuk transportasi",
                                    examples=["Mobil"])
     capacity: Optional[int] = Field(default=None, ge=1, le=60, description="Jumlah orang. Wajib untuk transportasi",
                                     examples=[6])
-    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000,
-                                               description="Rupiah per hari. Wajib untuk pemandu", examples=[250000])
-    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000,
-                                           description="Rupiah per hari. Wajib untuk transportasi", examples=[450000])
+    price_guide_per_hour: Optional[int] = Field(default=None, **PRICE, description="Rupiah per jam. Wajib untuk pemandu",
+                                                examples=[30000])
+    price_transport_per_hour: Optional[int] = Field(default=None, **PRICE,
+                                                    description="Rupiah per jam. Wajib untuk transportasi",
+                                                    examples=[50000])
+    min_hours: int = Field(default=4, ge=1, le=12, description="Minimal jam yang ditagih per hari perjalanan",
+                           examples=[4])
+    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000, deprecated=True,
+                                               description="Versi lama. Dibagi 8 jam kalau tarif per jam kosong")
+    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000, deprecated=True,
+                                           description="Versi lama (per hari). Dibagi 8 jam kalau tarif per jam kosong")
 
 
 class AgentPatch(BaseModel):
@@ -720,12 +743,25 @@ class AgentPatch(BaseModel):
     services: Optional[List[SERVICES]] = Field(default=None, min_length=1)
     vehicle: Optional[str] = Field(default=None, min_length=2, max_length=40)
     capacity: Optional[int] = Field(default=None, ge=1, le=60)
-    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000)
-    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    price_guide_per_hour: Optional[int] = Field(default=None, **PRICE)
+    price_transport_per_hour: Optional[int] = Field(default=None, **PRICE)
+    min_hours: Optional[int] = Field(default=None, ge=1, le=12)
+    price_guide_per_day: Optional[int] = Field(default=None, ge=0, le=100_000_000, deprecated=True)
+    price_transport: Optional[int] = Field(default=None, ge=0, le=100_000_000, deprecated=True)
+
+
+def _from_legacy(d: dict) -> dict:
+    """Terima field harga per hari dari aplikasi versi lama, ubah ke tarif per jam."""
+    for old, new in (("price_guide_per_day", "price_guide_per_hour"), ("price_transport", "price_transport_per_hour")):
+        v = d.pop(old, None)
+        if v is not None and d.get(new) is None:
+            d[new] = int(v / LEGACY_HOURS / 1000 + 0.5) * 1000  # setengah dibulatkan ke atas, sama dengan ROUND SQLite
+    return d
 
 
 def _clean_agent(d: dict) -> dict:
     """Kosongkan field layanan yang tidak dipilih, lalu pastikan field layanan yang dipilih terisi."""
+    d = _from_legacy(d)
     if not d.get("services"):
         raise AppError(422, "VALIDATION_ERROR", "services tidak boleh kosong.")
     d["services"] = sorted(set(d["services"]))
@@ -741,11 +777,18 @@ def _clean_agent(d: dict) -> dict:
         if not d.get(k):
             raise AppError(422, "VALIDATION_ERROR", f"{k} tidak boleh kosong.")
     d["whatsapp"] = _normalize_wa(d["whatsapp"])
+    d["min_hours"] = d.get("min_hours") or 4
     return d
 
 
 def _agent_row_values(d: dict) -> list:
-    return [json.dumps(d[k]) if k == "services" else d.get(k) for k in AGENT_COLS]
+    """Nilai kolom AGENT_COLS, lalu dua kolom harga per hari versi lama (tarif per jam x 8) untuk klien lama."""
+    vals = [json.dumps(d[k]) if k == "services" else d.get(k) for k in AGENT_COLS]
+    legacy = [None if d.get(k) is None else d[k] * LEGACY_HOURS for k in ("price_guide_per_hour", "price_transport_per_hour")]
+    return vals + legacy
+
+
+AGENT_WRITE_COLS = AGENT_COLS + ("price_guide_per_day", "price_transport")
 
 
 class ContactIn(BaseModel):
@@ -765,17 +808,25 @@ def _lead(c, agent_id, kind, user_id=None, itinerary_id=None):
               (agent_id, kind, user_id, itinerary_id, db.now()))
 
 
-PUBLIC_AGENT_KEYS = ("id", "name", "services", "vehicle", "capacity", "price_guide_per_day", "price_transport")
+PUBLIC_AGENT_KEYS = ("id", "name", "services", "vehicle", "capacity", "price_guide_per_hour",
+                     "price_transport_per_hour", "min_hours", "price_guide_per_day", "price_transport")
 
 
 def _agent_public(a):
-    """Data agen untuk pengguna. Nomor WhatsApp tidak dikirim; pakai POST /agents/{id}/contact."""
-    return {k: a[k] for k in PUBLIC_AGENT_KEYS}
+    """Data agen untuk pengguna. Nomor WhatsApp tidak dikirim; pakai POST /agents/{id}/contact.
+    price_guide_per_day dan price_transport (per hari) hanya untuk aplikasi versi lama, sama dengan tarif per jam x 8."""
+    return {k: a.get(k) for k in PUBLIC_AGENT_KEYS}
+
+
+def _rate(a, services_=None) -> int:
+    """Tarif per jam untuk layanan yang dipilih (default semua layanan agen)."""
+    return sum((a["price_guide_per_hour"] if s_ == "pemandu" else a["price_transport_per_hour"]) or 0
+               for s_ in (services_ or a["services"]))
 
 
 def _agent_price(a, service=None):
-    """Harga untuk urutan daftar: harga layanan yang difilter, atau yang termurah dari layanan agen."""
-    prices = [a["price_guide_per_day"] if s == "pemandu" else a["price_transport"]
+    """Harga untuk urutan daftar: tarif per jam layanan yang difilter, atau yang termurah dari layanan agen."""
+    prices = [a["price_guide_per_hour"] if s == "pemandu" else a["price_transport_per_hour"]
               for s in ([service] if service else a["services"])]
     prices = [p for p in prices if p is not None]
     return min(prices) if prices else 10**12
@@ -823,6 +874,11 @@ def contact_agent(agent_id: str, b: ContactIn = ContactIn(), user=Depends(securi
             "whatsapp_url": f"https://wa.me/{a['whatsapp']}?text={urllib.parse.quote(msg)}"}
 
 
+def _insert_agent(c, aid, d, ts, user_id=None):
+    c.execute(f"INSERT INTO agents(id,{','.join(AGENT_WRITE_COLS)},user_id,created_at,updated_at) "
+              f"VALUES(?,{','.join('?' * len(AGENT_WRITE_COLS))},?,?,?)", [aid, *_agent_row_values(d), user_id, ts, ts])
+
+
 @r.get("/admin/agents", tags=["admin"], summary="Semua agen lengkap dengan nomor WhatsApp + jumlah lead (JWT admin)")
 def admin_list_agents(_=Depends(security.admin_user)):
     with db.conn() as c:
@@ -832,16 +888,6 @@ def admin_list_agents(_=Depends(security.admin_user)):
     for a in rows:
         a["leads"] = {"contact": leads.get((a["id"], "contact"), 0), "select": leads.get((a["id"], "select"), 0)}
     return {"data": rows, "page": 1, "total": len(rows)}
-
-
-@r.post("/admin/agents", status_code=201, tags=["admin"], summary="Tambah agen mitra (JWT admin)")
-def create_agent(b: AgentIn, _=Depends(security.admin_user)):
-    d = _clean_agent(b.model_dump())
-    aid, ts = "agt_" + uuid.uuid4().hex[:8], db.now()
-    with db.conn() as c:
-        c.execute(f"INSERT INTO agents(id,{','.join(AGENT_COLS)},created_at,updated_at) "
-                  f"VALUES(?,{','.join('?' * len(AGENT_COLS))},?,?)", [aid, *_agent_row_values(d), ts, ts])
-        return db.agent_dict(c.execute("SELECT * FROM agents WHERE id=?", (aid,)).fetchone())
 
 
 @r.patch("/admin/agents/{agent_id}", tags=["admin"], summary="Ubah agen (JWT admin)")
@@ -856,57 +902,334 @@ def patch_agent(agent_id: str, b: AgentPatch, _=Depends(security.admin_user)):
         if not row:
             raise AppError(404, "NOT_FOUND", "Agen tidak ditemukan.")
         cur = db.agent_dict(row)
+        for legacy, hourly in (("price_guide_per_day", "price_guide_per_hour"), ("price_transport", "price_transport_per_hour")):
+            if legacy in fields and hourly not in fields:  # aplikasi lama mengirim harga per hari
+                fields[hourly] = None
         d = _clean_agent({**{k: cur.get(k) for k in AGENT_COLS}, **fields})
-        c.execute(f"UPDATE agents SET {','.join(k + '=?' for k in AGENT_COLS)},updated_at=? WHERE id=?",
+        c.execute(f"UPDATE agents SET {','.join(k + '=?' for k in AGENT_WRITE_COLS)},updated_at=? WHERE id=?",
                   [*_agent_row_values(d), db.now(), agent_id])
         return db.agent_dict(c.execute("SELECT * FROM agents WHERE id=?", (agent_id,)).fetchone())
 
 
 @r.delete("/admin/agents/{agent_id}", status_code=204, tags=["admin"], summary="Hapus agen (JWT admin)")
 def delete_agent(agent_id: str, _=Depends(security.admin_user)):
-    """Itinerary yang memilih agen ini kembali tanpa agen. Catatan lead tetap disimpan untuk laporan."""
+    """Untuk moderasi. Ditolak jika agen masih punya pesanan menunggu atau diterima. Itinerary yang memilih agen ini
+    kembali tanpa agen, catatan lead tetap disimpan, dan akun pemiliknya bisa mengajukan diri lagi."""
     with db.conn() as c:
-        if c.execute("DELETE FROM agents WHERE id=?", (agent_id,)).rowcount == 0:
+        if not c.execute("SELECT 1 FROM agents WHERE id=?", (agent_id,)).fetchone():
             raise AppError(404, "NOT_FOUND", "Agen tidak ditemukan.")
+        if c.execute("SELECT 1 FROM bookings WHERE agent_id=? AND status IN ('menunggu','diterima')",
+                     (agent_id,)).fetchone():
+            raise AppError(409, "AGENT_HAS_ACTIVE_BOOKINGS",
+                           "Agen masih punya pesanan menunggu atau diterima. Selesaikan atau tolak dulu.")
+        c.execute("DELETE FROM agents WHERE id=?", (agent_id,))
         c.execute("UPDATE itineraries SET agent_id=NULL WHERE agent_id=?", (agent_id,))
     return Response(status_code=204)
 
 
+# ================= pesanan jasa agen =================
+BOOKING_OPEN = ("menunggu", "diterima")
+REJECT_REASONS = ("Jadwal di tanggal itu sudah penuh", "Pemandu atau armada tidak tersedia",
+                  "Rute di luar jangkauan layanan", "Alasan lain")
+
+
+def _to_hours(start: str, end: str) -> float:
+    m = planner.to_min(end) - planner.to_min(start)
+    return max(0.0, math.ceil(m / 30) / 2)  # dibulatkan ke atas per setengah jam
+
+
+def _estimate(plan: dict, params: dict, a: dict, services_=None) -> dict:
+    """Perkiraan biaya: jam setiap hari (jam mulai hari sampai selesai di tempat terakhir, minimal min_hours agen)
+    x tarif per jam layanan yang dipilih. Hari tanpa kunjungan tidak dihitung. Harga final disepakati dengan agen."""
+    rate, days = _rate(a, services_), []
+    for d in plan["day_plans"]:
+        if not d["stops"]:
+            continue
+        end = d["stops"][-1]["departure_time"]
+        hours = _to_hours(params["day_start"], end)
+        days.append({"date": d["date"], "start": params["day_start"], "end": end, "hours": hours,
+                     "billed_hours": max(hours, a["min_hours"])})
+    total_hours = sum(x["billed_hours"] for x in days)
+    return {"rate_per_hour": rate, "min_hours": a["min_hours"], "days": days, "total_hours": total_hours,
+            "total": int(round(total_hours * rate)), "note": "Perkiraan. Harga final disepakati langsung dengan agen."}
+
+
+@r.get("/itineraries/{iid}/agents", tags=["pesanan agen"],
+       summary="Semua agen beserta perkiraan biaya untuk itinerary ini (JWT pemilik)")
+def agents_for_itinerary(iid: str, service: Optional[SERVICES] = Query(None), user=Depends(security.current_user)):
+    """Agen melayani semua rencana. Urut dari perkiraan total termurah. Agen sendiri yang menolak pesanan di luar
+    jangkauan layanannya."""
+    with db.conn() as c:
+        row = _load_owned(c, iid, user)
+        plan, params = json.loads(row["plan"]), json.loads(row["params"])
+        agents = [db.agent_dict(a) for a in c.execute("SELECT * FROM agents").fetchall()]
+    agents = [a for a in agents if (not service or service in a["services"]) and _rate(a, [service] if service else None)]
+    out = [{**_agent_public(a), "estimate": _estimate(plan, params, a, [service] if service else None)} for a in agents]
+    out.sort(key=lambda x: (x["estimate"]["total"], x["name"]))
+    return {"data": out, "page": 1, "total": len(out)}
+
+
+class BookingIn(BaseModel):
+    itinerary_id: str
+    agent_id: str
+    services: Optional[List[SERVICES]] = Field(default=None, min_length=1, description="Kosong = semua layanan agen")
+    people: int = Field(ge=1, le=60, examples=[4])
+    pickup_point: str = Field(min_length=3, max_length=120, examples=["Stasiun Bandung, pintu selatan"])
+    pickup_time: str = Field(pattern=HOURS, examples=["07:30"])
+    whatsapp: str = Field(pattern=WA, description="Nomor wisatawan. Baru terlihat oleh agen setelah pesanan diterima",
+                          examples=["0812-3456-7890"])
+    note: Optional[str] = Field(default=None, max_length=300, examples=["Ada 1 orang tua, mohon jalan santai."])
+
+
+class BookingPatch(BaseModel):
+    status: Literal["dibatalkan"] = Field(description="Wisatawan hanya bisa membatalkan pesanan yang belum selesai")
+
+
+class AgentAction(BaseModel):
+    action: Literal["terima", "tolak", "selesai"]
+    reason: Optional[str] = Field(default=None, min_length=3, max_length=200,
+                                  description="Wajib untuk tolak, misalnya: " + "; ".join(REJECT_REASONS))
+
+
+def _booking_out(b, c, *, for_agent=False):
+    d = dict(b)
+    d["services"], d["estimate"] = json.loads(d["services"]), json.loads(d["estimate"])
+    a = c.execute("SELECT * FROM agents WHERE id=?", (d["agent_id"],)).fetchone()
+    shared = d["status"] in ("diterima", "selesai")
+    if for_agent:
+        it = c.execute("SELECT params,plan FROM itineraries WHERE id=?", (d["itinerary_id"],)).fetchone()
+        u = c.execute("SELECT name FROM users WHERE id=?", (d["user_id"],)).fetchone()
+        d["traveler_name"] = u["name"] if u else None
+        if it:
+            prm, plan = json.loads(it["params"]), json.loads(it["plan"])
+            d["itinerary"] = {"start_date": prm["start_date"], "days": prm["days"], "travel_mode": prm["travel_mode"],
+                              "day_plans": [{"date": x["date"], "places": [
+                                  {"name": s_["place_snapshot"]["name"], "start_time": s_["start_time"],
+                                   "departure_time": s_["departure_time"]} for s_ in x["stops"]]}
+                                  for x in plan["day_plans"]]}
+        if not shared:
+            d["whatsapp"] = None  # nomor wisatawan disembunyikan sampai pesanan diterima
+        d.pop("user_id")
+    else:
+        d["agent"] = None if not a else {**_agent_public(db.agent_dict(a)),
+                                         "whatsapp": a["whatsapp"] if shared else None}
+    return d
+
+
+def _get_booking(c, bid):
+    b = c.execute("SELECT * FROM bookings WHERE id=?", (bid,)).fetchone()
+    if not b:
+        raise AppError(404, "NOT_FOUND", "Pesanan tidak ditemukan.")
+    return b
+
+
+@r.post("/bookings", status_code=201, tags=["pesanan agen"], summary="Pesan jasa agen untuk itinerary (JWT pemilik)")
+def create_booking(b: BookingIn, user=Depends(security.current_user)):
+    """Status awal menunggu. Satu itinerary hanya boleh punya satu pesanan yang masih menunggu atau diterima."""
+    with db.conn() as c:
+        row = _load_owned(c, b.itinerary_id, user)
+        a = _get_agent(c, b.agent_id)
+        if a.get("user_id") == user["id"]:
+            raise AppError(400, "OWN_AGENT", "Tidak bisa memesan agen milik sendiri.")
+        svc = sorted(set(b.services or a["services"]))
+        if any(x not in a["services"] for x in svc):
+            raise AppError(422, "VALIDATION_ERROR", "Agen ini tidak menyediakan layanan " + ", ".join(svc) + ".")
+        if "transportasi" in svc and a["capacity"] and b.people > a["capacity"]:
+            raise AppError(422, "OVER_CAPACITY", f"Kapasitas kendaraan agen ini {a['capacity']} orang.")
+        if c.execute("SELECT 1 FROM bookings WHERE itinerary_id=? AND status IN ('menunggu','diterima')",
+                     (b.itinerary_id,)).fetchone():
+            raise AppError(400, "BOOKING_EXISTS", "Itinerary ini sudah punya pesanan agen yang aktif. Batalkan dulu.")
+        plan, params = json.loads(row["plan"]), json.loads(row["params"])
+        est = _estimate(plan, params, a, svc)
+        if not est["days"]:
+            raise AppError(400, "EMPTY_ITINERARY", "Itinerary belum punya kunjungan terjadwal.")
+        bid, ts = "bk_" + uuid.uuid4().hex[:10], db.now()
+        c.execute("INSERT INTO bookings(id,itinerary_id,user_id,agent_id,services,people,pickup_point,pickup_time,"
+                  "whatsapp,note,status,estimate,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (bid, b.itinerary_id, user["id"], a["id"], json.dumps(svc), b.people, b.pickup_point,
+                   b.pickup_time, _normalize_wa(b.whatsapp), b.note, "menunggu", json.dumps(est), ts, ts))
+        c.execute("UPDATE itineraries SET agent_id=? WHERE id=?", (a["id"], b.itinerary_id))
+        _lead(c, a["id"], "booking", user["id"], b.itinerary_id)
+        return _booking_out(_get_booking(c, bid), c)
+
+
+@r.get("/bookings", tags=["pesanan agen"], summary="Pesanan agen milik sendiri (JWT)")
+def my_bookings(itinerary_id: Optional[str] = None, user=Depends(security.current_user)):
+    with db.conn() as c:
+        q, args = "SELECT * FROM bookings WHERE user_id=?", [user["id"]]
+        if itinerary_id:
+            q, args = q + " AND itinerary_id=?", args + [itinerary_id]
+        rows = c.execute(q + " ORDER BY created_at DESC", args).fetchall()
+        return {"data": [_booking_out(x, c) for x in rows], "page": 1, "total": len(rows)}
+
+
+@r.patch("/bookings/{bid}", tags=["pesanan agen"], summary="Batalkan pesanan (JWT pemesan)")
+def cancel_booking(bid: str, b: BookingPatch, user=Depends(security.current_user)):
+    with db.conn() as c:
+        bk = _get_booking(c, bid)
+        if bk["user_id"] != user["id"]:
+            raise AppError(403, "FORBIDDEN", "Pesanan ini milik pengguna lain.")
+        if bk["status"] not in BOOKING_OPEN:
+            raise AppError(400, "INVALID_STATUS", f"Pesanan berstatus {bk['status']} tidak bisa dibatalkan.")
+        c.execute("UPDATE bookings SET status=?,updated_at=? WHERE id=?", (b.status, db.now(), bid))
+        return _booking_out(_get_booking(c, bid), c)
+
+
+def _my_agent(c, user):
+    a = c.execute("SELECT * FROM agents WHERE user_id=?", (user["id"],)).fetchone()
+    if not a:
+        raise AppError(403, "NOT_AGENT", "Akun ini belum terdaftar sebagai agen. Ajukan lewat POST /agent-applications.")
+    return db.agent_dict(a)
+
+
+@r.get("/agent/bookings", tags=["pesanan agen"], summary="Pesanan masuk untuk agen milik akun ini (JWT agen)")
+def agent_bookings(status: Optional[Literal["menunggu", "diterima", "riwayat"]] = Query(
+        None, description="riwayat = selesai, ditolak, dan dibatalkan"), user=Depends(security.current_user)):
+    with db.conn() as c:
+        a = _my_agent(c, user)
+        rows = c.execute("SELECT * FROM bookings WHERE agent_id=? ORDER BY created_at DESC", (a["id"],)).fetchall()
+        if status == "riwayat":
+            rows = [x for x in rows if x["status"] not in BOOKING_OPEN]
+        elif status:
+            rows = [x for x in rows if x["status"] == status]
+        counts = Counter(x["status"] for x in c.execute("SELECT status FROM bookings WHERE agent_id=?", (a["id"],)))
+        return {"data": [_booking_out(x, c, for_agent=True) for x in rows], "page": 1, "total": len(rows),
+                "counts": dict(counts)}
+
+
+@r.patch("/agent/bookings/{bid}", tags=["pesanan agen"], summary="Terima, tolak, atau tandai selesai (JWT agen)")
+def agent_act(bid: str, b: AgentAction, user=Depends(security.current_user)):
+    """menunggu -> diterima atau ditolak (wajib alasan); diterima -> selesai. Setelah diterima, nomor WhatsApp
+    wisatawan ikut dikirim ke agen dan nomor agen ke wisatawan."""
+    with db.conn() as c:
+        a, bk = _my_agent(c, user), _get_booking(c, bid)
+        if bk["agent_id"] != a["id"]:
+            raise AppError(403, "FORBIDDEN", "Pesanan ini untuk agen lain.")
+        allowed = {"terima": "menunggu", "tolak": "menunggu", "selesai": "diterima"}[b.action]
+        if bk["status"] != allowed:
+            raise AppError(400, "INVALID_STATUS", f"Aksi {b.action} hanya untuk pesanan berstatus {allowed}.")
+        if b.action == "tolak" and not b.reason:
+            raise AppError(422, "VALIDATION_ERROR", "Alasan wajib diisi saat menolak pesanan.")
+        new = {"terima": "diterima", "tolak": "ditolak", "selesai": "selesai"}[b.action]
+        c.execute("UPDATE bookings SET status=?,reject_reason=?,updated_at=? WHERE id=?",
+                  (new, b.reason if b.action == "tolak" else None, db.now(), bid))
+        return _booking_out(_get_booking(c, bid), c, for_agent=True)
+
+
+class PaymentIn(BaseModel):
+    """Pembayaran terjadi di luar aplikasi. Agen mencatat hasilnya di sini supaya wisatawan juga melihatnya."""
+    payment_status: Literal["belum", "dp", "lunas"] = Field(description="belum = belum dibayar, dp = uang muka, lunas")
+    final_price: Optional[int] = Field(default=None, ge=0, le=100_000_000,
+                                       description="Harga yang disepakati. Kosong = harga sebelumnya atau perkiraan")
+    paid_amount: Optional[int] = Field(default=None, ge=0, le=100_000_000,
+                                       description="Wajib untuk dp. Untuk lunas otomatis sama dengan final_price")
+    note: Optional[str] = Field(default=None, max_length=200, examples=["DP lewat transfer, 10 Des"])
+
+
+@r.patch("/agent/bookings/{bid}/payment", tags=["pesanan agen"], summary="Catat harga disepakati dan status bayar (JWT agen)")
+def agent_payment(bid: str, b: PaymentIn, user=Depends(security.current_user)):
+    """Hanya untuk pesanan berstatus diterima atau selesai. Status pembayaran terpisah dari status pesanan, jadi
+    agen bisa mencatat DP sebelum berangkat dan pelunasan setelah perjalanan."""
+    with db.conn() as c:
+        a, bk = _my_agent(c, user), _get_booking(c, bid)
+        if bk["agent_id"] != a["id"]:
+            raise AppError(403, "FORBIDDEN", "Pesanan ini untuk agen lain.")
+        if bk["status"] not in ("diterima", "selesai"):
+            raise AppError(400, "INVALID_STATUS", "Pembayaran hanya dicatat untuk pesanan yang sudah diterima.")
+        price = b.final_price if b.final_price is not None else (bk["final_price"] or json.loads(bk["estimate"])["total"])
+        if b.payment_status == "belum":
+            paid = 0
+        elif b.payment_status == "lunas":
+            paid = price
+        else:
+            if not b.paid_amount or b.paid_amount >= price:
+                raise AppError(422, "VALIDATION_ERROR", "Untuk DP, isi paid_amount lebih dari 0 dan kurang dari harga.")
+            paid = b.paid_amount
+        c.execute("UPDATE bookings SET final_price=?,payment_status=?,paid_amount=?,payment_note=?,updated_at=? WHERE id=?",
+                  (price, b.payment_status, paid, b.note, db.now(), bid))
+        return _booking_out(_get_booking(c, bid), c, for_agent=True)
+
+
+# ================= pengajuan menjadi agen =================
+class ApplicationAction(BaseModel):
+    action: Literal["setujui", "tolak"]
+    reason: Optional[str] = Field(default=None, min_length=3, max_length=200, description="Wajib untuk tolak")
+
+
+def _application_out(x):
+    d = dict(x)
+    d["data"] = json.loads(d["data"])
+    return d
+
+
+@r.post("/agent-applications", status_code=201, tags=["pengajuan agen"],
+        summary="Ajukan diri menjadi agen dengan akun yang sama (JWT)")
+def apply_agent(b: AgentIn, user=Depends(security.current_user)):
+    """Isian sama dengan data agen. Status awal ditinjau. Setelah admin menyetujui, akun ini mendapat agent_id di
+    GET /auth/me dan bisa memakai endpoint /agent/bookings. Email dan kata sandi tidak berubah."""
+    d = _clean_agent(b.model_dump())
+    with db.conn() as c:
+        if c.execute("SELECT 1 FROM agents WHERE user_id=?", (user["id"],)).fetchone():
+            raise AppError(400, "ALREADY_AGENT", "Akun ini sudah terdaftar sebagai agen.")
+        if c.execute("SELECT 1 FROM agent_applications WHERE user_id=? AND status='ditinjau'", (user["id"],)).fetchone():
+            raise AppError(400, "APPLICATION_PENDING", "Masih ada pengajuan yang sedang ditinjau.")
+        aid = "ap_" + uuid.uuid4().hex[:10]
+        c.execute("INSERT INTO agent_applications(id,user_id,status,data,created_at) VALUES(?,?,?,?,?)",
+                  (aid, user["id"], "ditinjau", json.dumps(d), db.now()))
+        return _application_out(c.execute("SELECT * FROM agent_applications WHERE id=?", (aid,)).fetchone())
+
+
+@r.get("/agent-applications/me", tags=["pengajuan agen"], summary="Pengajuan agen terbaru milik akun ini (JWT)")
+def my_application(user=Depends(security.current_user)):
+    with db.conn() as c:
+        x = c.execute("SELECT * FROM agent_applications WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
+                      (user["id"],)).fetchone()
+    if not x:
+        raise AppError(404, "NOT_FOUND", "Belum ada pengajuan agen.")
+    return _application_out(x)
+
+
+@r.get("/admin/agent-applications", tags=["admin"], summary="Daftar pengajuan agen (JWT admin)")
+def list_applications(status: Optional[Literal["ditinjau", "disetujui", "ditolak"]] = None,
+                      _=Depends(security.admin_user)):
+    with db.conn() as c:
+        rows = c.execute("SELECT a.*, u.email, u.name AS user_name FROM agent_applications a JOIN users u "
+                         "ON u.id=a.user_id ORDER BY a.created_at DESC").fetchall()
+    rows = [_application_out(x) for x in rows if not status or x["status"] == status]
+    return {"data": rows, "page": 1, "total": len(rows)}
+
+
+@r.patch("/admin/agent-applications/{app_id}", tags=["admin"], summary="Setujui atau tolak pengajuan agen (JWT admin)")
+def review_application(app_id: str, b: ApplicationAction, _=Depends(security.admin_user)):
+    """Setujui: data agen dibuat dan ditautkan ke akun pemohon. Tolak: alasan wajib dan tampil ke pemohon."""
+    with db.conn() as c:
+        x = c.execute("SELECT * FROM agent_applications WHERE id=?", (app_id,)).fetchone()
+        if not x:
+            raise AppError(404, "NOT_FOUND", "Pengajuan tidak ditemukan.")
+        if x["status"] != "ditinjau":
+            raise AppError(400, "INVALID_STATUS", f"Pengajuan sudah {x['status']}.")
+        ts, agent_id = db.now(), None
+        if b.action == "tolak":
+            if not b.reason:
+                raise AppError(422, "VALIDATION_ERROR", "Alasan wajib diisi saat menolak pengajuan.")
+        else:
+            if c.execute("SELECT 1 FROM agents WHERE user_id=?", (x["user_id"],)).fetchone():
+                raise AppError(400, "ALREADY_AGENT", "Akun pemohon sudah terdaftar sebagai agen.")
+            agent_id = "agt_" + uuid.uuid4().hex[:8]
+            _insert_agent(c, agent_id, json.loads(x["data"]), ts, user_id=x["user_id"])
+        c.execute("UPDATE agent_applications SET status=?,reject_reason=?,agent_id=?,reviewed_at=? WHERE id=?",
+                  ("disetujui" if b.action == "setujui" else "ditolak", b.reason if b.action == "tolak" else None,
+                   agent_id, ts, app_id))
+        return _application_out(c.execute("SELECT * FROM agent_applications WHERE id=?", (app_id,)).fetchone())
+
+
 # ================= admin: template mitra =================
-class TemplateIn(BaseModel):
-    title: str = Field(min_length=3, max_length=80, examples=["Jejak Sejarah Bandung Kota"])
-    description: Optional[str] = Field(default=None, max_length=300)
-    days: int = Field(ge=1, le=7)
-    place_ids: List[str] = Field(min_length=1, max_length=30, examples=[["gedung-sate", "museum-geologi"]])
-    featured: bool = True
-    partner_label: Optional[str] = Field(default=None, max_length=60, examples=["Rekomendasi Disbudpar Jabar"])
-
-
 class TemplatePatch(BaseModel):
     title: Optional[str] = Field(default=None, min_length=3, max_length=80)
     description: Optional[str] = Field(default=None, max_length=300)
-    featured: Optional[bool] = None
-    partner_label: Optional[str] = Field(default=None, max_length=60, description="null = hapus label mitra")
 
 
-@r.post("/admin/templates", status_code=201, tags=["admin"], summary="Buat template mitra (JWT admin)")
-def create_partner_template(b: TemplateIn, _=Depends(security.admin_user)):
-    """Template yang dibuat tim Bolang untuk mitra (pengelola wisata, dinas pariwisata). Dengan `featured`, template
-    tampil paling atas di GET /templates; dengan `partner_label`, tampil berlabel mitra (`sponsored: true`)."""
-    with db.conn() as c:
-        catalog = db.all_places(c)
-        missing = [i for i in b.place_ids if i not in catalog]
-        if missing:
-            raise AppError(404, "PLACE_NOT_FOUND", f"Tempat tidak ada di katalog: {', '.join(missing)}")
-        tid = uuid.uuid4().hex[:12]
-        c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at,title,"
-                  "description) VALUES(?,?,?,?,?,?,?,?,?)",
-                  (tid, None, b.days, json.dumps(b.place_ids), int(b.featured), b.partner_label, db.now(), b.title,
-                   b.description))
-        return _template_out(c.execute("SELECT * FROM templates WHERE id=?", (tid,)).fetchone(), catalog)
-
-
-@r.patch("/admin/templates/{tid}", tags=["admin"], summary="Ubah template: unggulan, label mitra, judul (JWT admin)")
+@r.patch("/admin/templates/{tid}", tags=["admin"], summary="Ubah judul atau deskripsi template (JWT admin)")
 def patch_template(tid: str, b: TemplatePatch, _=Depends(security.admin_user)):
     fields = b.model_dump(exclude_unset=True)
     if not fields:
@@ -915,14 +1238,14 @@ def patch_template(tid: str, b: TemplatePatch, _=Depends(security.admin_user)):
         if not c.execute("SELECT 1 FROM templates WHERE id=?", (tid,)).fetchone():
             raise AppError(404, "NOT_FOUND", "Template tidak ditemukan.")
         for k, v in fields.items():
-            c.execute(f"UPDATE templates SET {k}=? WHERE id=?", (int(v) if k == "featured" else v, tid))
+            c.execute(f"UPDATE templates SET {k}=? WHERE id=?", (v, tid))
         return _template_out(c.execute("SELECT * FROM templates WHERE id=?", (tid,)).fetchone(), db.all_places(c))
 
 
 @r.delete("/admin/templates/{tid}", status_code=204, tags=["admin"],
           summary="Hapus template, termasuk yang dibagikan pengguna (JWT admin)")
 def delete_template(tid: str, _=Depends(security.admin_user)):
-    """Untuk moderasi: template mitra maupun template yang dirilis pengguna lewat /itineraries/{id}/share.
+    """Untuk moderasi template yang dibagikan pengguna lewat /itineraries/{id}/share.
     Itinerary asal pengguna tidak ikut terhapus."""
     with db.conn() as c:
         if c.execute("DELETE FROM templates WHERE id=?", (tid,)).rowcount == 0:

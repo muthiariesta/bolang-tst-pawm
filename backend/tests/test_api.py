@@ -350,20 +350,22 @@ def test_migration_adds_meals_column(tmp_path, monkeypatch):
     assert {"meals", "agent_id"} <= {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(itineraries)")}
 
 
-def test_partner_template(c):
+def test_admin_template_moderation(c):
     adm, h = login(c, "admin@jr.test", "adminpass123"), user(c, "biz@b.co")
-    body = {"title": "Jejak Sejarah Bandung Kota", "days": 1, "place_ids": ["gedung-sate", "museum-geologi"],
-            "partner_label": "Rekomendasi Disbudpar Jabar", "description": "Sehari keliling gedung bersejarah."}
-    assert c.post("/api/admin/templates", headers=h, json=body).status_code == 403
-    assert c.post("/api/admin/templates", headers=adm, json={**body, "place_ids": ["xx"]}).json()["error"] == "PLACE_NOT_FOUND"
-    t = c.post("/api/admin/templates", headers=adm, json=body).json()
-    assert t["featured"] and t["sponsored"] and t["title"] == body["title"] and t["source_itinerary_id"] is None
-    lst = c.get("/api/templates").json()["data"]
-    assert lst[0]["id"] == t["id"]  # unggulan di urutan pertama
-    j = c.patch(f"/api/admin/templates/{t['id']}", headers=adm, json={"partner_label": None, "featured": False}).json()
-    assert not j["sponsored"] and not j["featured"]
-    assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 204
-    assert c.delete(f"/api/admin/templates/{t['id']}", headers=adm).status_code == 404
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-geologi"], "start_point": START,
+                "start_date": next_weekday(1), "days": 1}).json()
+    c.patch(f"/api/itineraries/{it['id']}", headers=h, json={"status": "selesai"})
+    t = c.post(f"/api/itineraries/{it['id']}/share", headers=h).json()
+    # admin tidak membuat template sendiri; template hanya berasal dari itinerary pengguna
+    assert c.post("/api/admin/templates", headers=adm, json={"title": "X", "days": 1, "place_ids": ["gedung-sate"]}).status_code in (404, 405)
+    url = f"/api/admin/templates/{t['id']}"
+    assert c.patch(url, headers=h, json={"title": "Judul curang"}).status_code == 403
+    assert c.patch(url, headers=adm, json={"featured": True}).status_code == 422  # field lama diabaikan
+    j = c.patch(url, headers=adm, json={"title": "Sejarah Bandung Kota", "description": "Sehari di pusat kota."}).json()
+    assert j["title"] == "Sejarah Bandung Kota" and j["description"] == "Sehari di pusat kota."
+    assert c.delete(url, headers=adm).status_code == 204
+    assert c.delete(url, headers=adm).status_code == 404
+    assert c.get(f"/api/itineraries/{it['id']}", headers=h).status_code == 200  # itinerary asal tetap ada
     # tempat unggulan sudah tidak ada di v1.3
     assert "promoted" not in c.get("/api/places/trans-studio-bandung").json()
 
@@ -405,8 +407,10 @@ def test_admin_delete_place_and_released_template(c):
                 "start_date": next_weekday(1), "days": 1}).json()
     c.patch(f"/api/itineraries/{it['id']}", headers=h, json={"status": "selesai"})
     t = c.post(f"/api/itineraries/{it['id']}/share", headers=h).json()  # template rilisan pengguna
-    solo = c.post("/api/admin/templates", headers=adm, json={"title": "Satu tempat", "days": 1,
-                  "place_ids": ["tempat-hapus"]}).json()
+    it2 = c.post("/api/itineraries", headers=h, json={"place_ids": ["tempat-hapus"], "start_point": START,
+                 "start_date": next_weekday(1), "days": 1}).json()
+    c.patch(f"/api/itineraries/{it2['id']}", headers=h, json={"status": "selesai"})
+    solo = c.post(f"/api/itineraries/{it2['id']}/share", headers=h).json()
     # edit tempat (admin) dan larangan untuk pengguna biasa
     assert c.patch("/api/places/tempat-hapus", headers=adm, json={"name": "Tempat Baru"}).json()["name"] == "Tempat Baru"
     assert c.delete("/api/places/tempat-hapus", headers=h).status_code == 403
@@ -424,41 +428,53 @@ def test_admin_delete_place_and_released_template(c):
     assert c.get(f"/api/itineraries/{it['id']}", headers=h).status_code == 200
 
 
+def make_agent(c, adm, email, data):
+    """Agen hanya dibuat lewat pengajuan yang disetujui admin."""
+    ap = c.post("/api/agent-applications", headers=user(c, email), json=data).json()
+    aid = c.patch(f"/api/admin/agent-applications/{ap['id']}", headers=adm, json={"action": "setujui"}).json()["agent_id"]
+    a = [x for x in c.get("/api/admin/agents", headers=adm).json()["data"] if x["id"] == aid][0]
+    a.pop("leads")
+    return a
+
+
 def test_agents_flow(c):
     from urllib.parse import unquote
     adm, h, other = login(c, "admin@jr.test", "adminpass123"), user(c, "trip@b.co"), user(c, "trip2@b.co")
     base = {"name": "Agen Uji Lembang", "whatsapp": "0812-2345-6789", "services": ["pemandu", "transportasi"],
-            "vehicle": "Mobil", "capacity": 6, "price_guide_per_day": 250000, "price_transport": 450000}
-    assert c.post("/api/admin/agents", headers=h, json=base).status_code == 403
-    assert c.post("/api/admin/agents", headers=adm, json={**base, "services": ["kuliner"]}).status_code == 422
-    assert c.post("/api/admin/agents", headers=adm, json={**base, "services": []}).status_code == 422
+            "vehicle": "Mobil", "capacity": 6, "price_guide_per_hour": 30000, "price_transport_per_hour": 55000}
+    # admin tidak bisa menambah agen; agen hanya lahir dari pengajuan yang disetujui
+    assert c.post("/api/admin/agents", headers=adm, json=base).status_code == 405
+    assert c.post("/api/agent-applications", headers=h, json={**base, "services": ["kuliner"]}).status_code == 422
+    assert c.post("/api/agent-applications", headers=h, json={**base, "services": []}).status_code == 422
     # field wajib per layanan
-    r = c.post("/api/admin/agents", headers=adm, json={**base, "capacity": None})
+    r = c.post("/api/agent-applications", headers=h, json={**base, "capacity": None})
     assert r.status_code == 422 and "kapasitas" in r.json()["message"]
-    assert c.post("/api/admin/agents", headers=adm, json={**base, "price_guide_per_day": None}).status_code == 422
-    a1 = c.post("/api/admin/agents", headers=adm, json=base).json()
+    assert c.post("/api/agent-applications", headers=h, json={**base, "price_guide_per_hour": None}).status_code == 422
+    a1 = make_agent(c, adm, "ag1@b.co", base)
     assert a1["whatsapp"] == "6281223456789" and a1["services"] == ["pemandu", "transportasi"]
     assert set(a1) == {"id", "name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_day",
-                       "price_transport", "created_at", "updated_at"}
+                       "price_transport", "created_at", "updated_at", "price_guide_per_hour",
+                       "price_transport_per_hour", "min_hours", "user_id"}
+    assert a1["min_hours"] == 4 and a1["price_transport"] == 55000 * 8  # field per hari lama = per jam x 8
     # pemandu saja: field transportasi yang ikut terkirim dikosongkan
-    a2 = c.post("/api/admin/agents", headers=adm, json={**base, "name": "Agen Uji Kota", "services": ["pemandu"],
-                "price_guide_per_day": 200000, "whatsapp": "+62 811 111 1111"}).json()
-    assert a2["vehicle"] is None and a2["capacity"] is None and a2["price_transport"] is None
-    a3 = c.post("/api/admin/agents", headers=adm, json={"name": "Agen Uji Mobil", "whatsapp": "081300001111",
-                "services": ["transportasi"], "vehicle": "Minibus", "capacity": 12, "price_transport": 900000}).json()
-    assert a3["price_guide_per_day"] is None
+    a2 = make_agent(c, adm, "ag2@b.co", {**base, "name": "Agen Uji Kota", "services": ["pemandu"],
+                    "price_guide_per_hour": 25000, "whatsapp": "+62 811 111 1111"})
+    assert a2["vehicle"] is None and a2["capacity"] is None and a2["price_transport_per_hour"] is None
+    a3 = make_agent(c, adm, "ag3@b.co", {"name": "Agen Uji Mobil", "whatsapp": "081300001111",
+                    "services": ["transportasi"], "vehicle": "Minibus", "capacity": 12, "price_transport": 900000})
+    assert a3["price_guide_per_hour"] is None and a3["price_transport_per_hour"] == 113000  # aplikasi lama: 900 rb/8
     # daftar publik: tanpa nomor WA, urut harga termurah untuk layanan yang difilter
     lst = c.get("/api/agents").json()["data"]
     assert "whatsapp" not in lst[0] and {a1["id"], a2["id"], a3["id"]} <= {x["id"] for x in lst}
     tr = [x["id"] for x in c.get("/api/agents?service=transportasi").json()["data"]]
-    assert a2["id"] not in tr and tr.index(a1["id"]) < tr.index(a3["id"])  # 450 rb sebelum 900 rb
+    assert a2["id"] not in tr and tr.index(a1["id"]) < tr.index(a3["id"])  # 55 rb/jam sebelum 113 rb/jam
     pm = [x["id"] for x in c.get("/api/agents?service=pemandu").json()["data"]]
-    assert a3["id"] not in pm and pm.index(a2["id"]) < pm.index(a1["id"])  # 200 rb sebelum 250 rb
+    assert a3["id"] not in pm and pm.index(a2["id"]) < pm.index(a1["id"])  # 25 rb/jam sebelum 30 rb/jam
     assert c.get(f"/api/agents/{a1['id']}").json()["capacity"] == 6
     # pilih agen saat membuat itinerary, lalu ganti & batalkan lewat PATCH
     it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate"], "start_point": START,
                 "start_date": next_weekday(1), "days": 2, "agent_id": a1["id"]}).json()
-    assert it["agent"]["id"] == a1["id"] and it["agent"]["capacity"] == 6 and it["agent"]["price_transport"] == 450000
+    assert it["agent"]["id"] == a1["id"] and it["agent"]["capacity"] == 6 and it["agent"]["price_transport_per_hour"] == 55000
     url = f"/api/itineraries/{it['id']}"
     assert c.patch(url, headers=h, json={"agent_id": "agt_tidakada"}).json()["error"] == "AGENT_NOT_FOUND"
     assert c.patch(url, headers=h, json={"agent_id": a2["id"]}).json()["agent"]["id"] == a2["id"]
@@ -472,14 +488,14 @@ def test_agents_flow(c):
     assert c.post(f"/api/agents/{a1['id']}/contact", json={"itinerary_id": it["id"]}).status_code == 401
     assert c.post(f"/api/agents/{a1['id']}/contact", headers=other, json={"itinerary_id": it["id"]}).status_code == 403
     # admin: edit, jumlah lead, hapus
-    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"price_transport": 500000}).json()["price_transport"] == 500000
+    assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"price_transport_per_hour": 60000}).json()["price_transport_per_hour"] == 60000
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"whatsapp": "08123"}).status_code == 422
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={}).status_code == 422
     j = c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu"]}).json()
-    assert j["services"] == ["pemandu"] and j["vehicle"] is None and j["price_guide_per_day"] == 250000
+    assert j["services"] == ["pemandu"] and j["vehicle"] is None and j["price_guide_per_hour"] == 30000
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu", "transportasi"]}).status_code == 422
     j = c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"services": ["pemandu", "transportasi"],
-                "vehicle": "Mobil", "capacity": 6, "price_transport": 450000}).json()
+                "vehicle": "Mobil", "capacity": 6, "price_transport_per_hour": 55000}).json()
     assert j["services"] == ["pemandu", "transportasi"] and j["capacity"] == 6
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=adm, json={"name": None}).status_code == 422
     assert c.patch(f"/api/admin/agents/{a1['id']}", headers=h, json={"name": "Curang"}).status_code == 403
@@ -513,5 +529,113 @@ def test_migration_agents_v12_to_v13(tmp_path, monkeypatch):
         cols = [r[1] for r in con.execute("PRAGMA table_info(agents)")]
         a = db.agent_dict(con.execute("SELECT * FROM agents").fetchone())
     assert cols == ["id", "name", "whatsapp", "services", "vehicle", "capacity", "price_guide_per_day",
-                    "price_transport", "created_at", "updated_at"]
+                    "price_transport", "created_at", "updated_at", "price_guide_per_hour", "price_transport_per_hour",
+                    "min_hours", "user_id"]
     assert a["name"] == "Agen Lama" and a["whatsapp"] == "6281200000000" and a["services"] == ["pemandu"]
+
+
+def test_migration_agents_v13_to_v14_hourly(tmp_path, monkeypatch):
+    """Agen v1.3 (harga per hari) mendapat tarif per jam = harga per hari / 8, dibulatkan ke ribuan."""
+    import sqlite3
+    from app import config, db
+    path = tmp_path / "v13.db"
+    s = sqlite3.connect(path)
+    s.execute("CREATE TABLE agents(id TEXT PRIMARY KEY, name TEXT NOT NULL, whatsapp TEXT NOT NULL, services TEXT NOT NULL,"
+              " vehicle TEXT, capacity INTEGER, price_guide_per_day INTEGER, price_transport INTEGER,"
+              " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    s.execute("INSERT INTO agents VALUES('agt_v13','Agen V13','6281200000000','[\"pemandu\",\"transportasi\"]',"
+              "'Mobil',6,250000,450000,'2026-12-01','2026-12-01')")
+    s.commit(); s.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    db.init()
+    db.init()
+    with db.conn() as con:
+        a = db.agent_dict(con.execute("SELECT * FROM agents").fetchone())
+    assert (a["price_guide_per_hour"], a["price_transport_per_hour"], a["min_hours"], a["user_id"]) == (31000, 56000, 4, None)
+
+
+def test_templates_search_by_place(c):
+    h = user(c, "cari@b.co")
+    it = c.post("/api/itineraries", headers=h, json={"place_ids": ["gedung-sate", "museum-geologi"], "start_point": START,
+                "start_date": next_weekday(1), "days": 1}).json()
+    c.patch(f"/api/itineraries/{it['id']}", headers=h, json={"status": "selesai"})
+    t = c.post(f"/api/itineraries/{it['id']}/share", headers=h).json()
+    hits = c.get("/api/templates?q=geologi").json()["data"]
+    assert t["id"] in [x["id"] for x in hits]
+    assert t["id"] not in [x["id"] for x in c.get("/api/templates?q=kawah putih").json()["data"]]
+
+
+def test_agent_application_and_booking_flow(c):
+    adm = login(c, "admin@jr.test", "adminpass123")
+    trav, owner = user(c, "wisata@bk.co"), user(c, "agen@bk.co")
+    form = {"name": "Agen Pengajuan", "whatsapp": "0812-1111-2222", "services": ["pemandu", "transportasi"],
+            "vehicle": "Mobil", "capacity": 6, "price_guide_per_hour": 30000, "price_transport_per_hour": 50000,
+            "min_hours": 4}
+    # pengajuan: satu yang ditinjau per akun, ditolak wajib alasan, lalu ajukan ulang dan disetujui
+    ap = c.post("/api/agent-applications", headers=owner, json=form).json()
+    assert ap["status"] == "ditinjau"
+    assert c.post("/api/agent-applications", headers=owner, json=form).json()["error"] == "APPLICATION_PENDING"
+    assert c.get("/api/admin/agent-applications", headers=owner).status_code == 403
+    assert ap["id"] in [x["id"] for x in c.get("/api/admin/agent-applications?status=ditinjau", headers=adm).json()["data"]]
+    url = f"/api/admin/agent-applications/{ap['id']}"
+    assert c.patch(url, headers=adm, json={"action": "tolak"}).status_code == 422
+    j = c.patch(url, headers=adm, json={"action": "tolak", "reason": "Nomor WhatsApp tidak bisa dihubungi"}).json()
+    assert j["status"] == "ditolak" and c.get("/api/agent-applications/me", headers=owner).json()["reject_reason"]
+    assert c.patch(url, headers=adm, json={"action": "setujui"}).json()["error"] == "INVALID_STATUS"
+    ap2 = c.post("/api/agent-applications", headers=owner, json=form).json()
+    ok = c.patch(f"/api/admin/agent-applications/{ap2['id']}", headers=adm, json={"action": "setujui"}).json()
+    agent_id = ok["agent_id"]
+    assert ok["status"] == "disetujui" and c.get("/api/auth/me", headers=owner).json()["agent_id"] == agent_id
+    assert c.post("/api/agent-applications", headers=owner, json=form).json()["error"] == "ALREADY_AGENT"
+    assert c.get("/api/agent/bookings", headers=trav).json()["error"] == "NOT_AGENT"
+    # wisatawan: perkiraan biaya per jam dari itinerary, lalu pesan
+    it = c.post("/api/itineraries", headers=trav, json={"place_ids": ["gedung-sate", "museum-geologi"],
+                "start_point": START, "start_date": next_weekday(1), "days": 1}).json()
+    est = {x["id"]: x["estimate"] for x in c.get(f"/api/itineraries/{it['id']}/agents", headers=trav).json()["data"]}
+    e = est[agent_id]
+    assert e["rate_per_hour"] == 80000 and e["days"][0]["billed_hours"] >= 4
+    assert e["total"] == round(e["total_hours"] * 80000)
+    assert c.get(f"/api/itineraries/{it['id']}/agents", headers=owner).status_code == 403
+    body = {"itinerary_id": it["id"], "agent_id": agent_id, "people": 4, "pickup_point": "Stasiun Bandung",
+            "pickup_time": "07:30", "whatsapp": "0812-3456-7890", "note": "Ada orang tua"}
+    assert c.post("/api/bookings", headers=trav, json={**body, "people": 9}).json()["error"] == "OVER_CAPACITY"
+    bk = c.post("/api/bookings", headers=trav, json=body).json()
+    assert bk["status"] == "menunggu" and bk["agent"]["whatsapp"] is None and bk["estimate"]["total"] == e["total"]
+    assert c.post("/api/bookings", headers=trav, json=body).json()["error"] == "BOOKING_EXISTS"
+    # agen: nomor wisatawan tersembunyi sampai diterima; tolak wajib alasan
+    inbox = c.get("/api/agent/bookings?status=menunggu", headers=owner).json()
+    row = inbox["data"][0]
+    assert row["id"] == bk["id"] and row["whatsapp"] is None and row["itinerary"]["day_plans"][0]["places"]
+    act = f"/api/agent/bookings/{bk['id']}"
+    assert c.patch(act, headers=owner, json={"action": "selesai"}).json()["error"] == "INVALID_STATUS"
+    assert c.patch(act, headers=owner, json={"action": "tolak"}).status_code == 422
+    assert c.patch(act, headers=trav, json={"action": "terima"}).status_code == 403
+    acc = c.patch(act, headers=owner, json={"action": "terima"}).json()
+    assert acc["status"] == "diterima" and acc["whatsapp"] == "6281234567890"
+    mine = c.get(f"/api/bookings?itinerary_id={it['id']}", headers=trav).json()["data"][0]
+    assert mine["status"] == "diterima" and mine["agent"]["whatsapp"] == "6281211112222"
+    assert c.delete(f"/api/admin/agents/{agent_id}", headers=adm).json()["error"] == "AGENT_HAS_ACTIVE_BOOKINGS"
+    pay = f"/api/agent/bookings/{bk['id']}/payment"
+    assert c.patch(pay, headers=owner, json={"payment_status": "dp", "final_price": 1000000}).status_code == 422
+    dp = c.patch(pay, headers=owner, json={"payment_status": "dp", "final_price": 1000000, "paid_amount": 400000,
+                 "note": "DP transfer"}).json()
+    assert (dp["final_price"], dp["payment_status"], dp["paid_amount"]) == (1000000, "dp", 400000)
+    seen = c.get(f"/api/bookings?itinerary_id={it['id']}", headers=trav).json()["data"][0]
+    assert seen["payment_status"] == "dp" and seen["paid_amount"] == 400000  # wisatawan ikut melihat
+    assert c.patch(pay, headers=trav, json={"payment_status": "lunas"}).status_code == 403
+    assert c.patch(act, headers=owner, json={"action": "selesai"}).json()["status"] == "selesai"
+    lunas = c.patch(pay, headers=owner, json={"payment_status": "lunas"}).json()
+    assert lunas["paid_amount"] == 1000000 and lunas["final_price"] == 1000000
+    assert c.get("/api/agent/bookings?status=riwayat", headers=owner).json()["total"] == 1
+    # pesanan kedua ditolak dengan alasan, pesanan ketiga dibatalkan wisatawan
+    bk2 = c.post("/api/bookings", headers=trav, json=body).json()
+    rej = c.patch(f"/api/agent/bookings/{bk2['id']}", headers=owner,
+                  json={"action": "tolak", "reason": "Jadwal di tanggal itu sudah penuh"}).json()
+    assert rej["status"] == "ditolak" and rej["whatsapp"] is None
+    assert c.patch(f"/api/agent/bookings/{bk2['id']}/payment", headers=owner,
+                   json={"payment_status": "lunas"}).json()["error"] == "INVALID_STATUS"
+    bk3 = c.post("/api/bookings", headers=trav, json=body).json()
+    other = user(c, "lain@bk.co")
+    assert c.patch(f"/api/bookings/{bk3['id']}", headers=other, json={"status": "dibatalkan"}).status_code == 403
+    assert c.patch(f"/api/bookings/{bk3['id']}", headers=trav, json={"status": "dibatalkan"}).json()["status"] == "dibatalkan"
+    assert c.post("/api/bookings", headers=owner, json={**body}).status_code == 403  # itinerary milik orang lain

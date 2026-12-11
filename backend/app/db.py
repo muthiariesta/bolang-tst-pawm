@@ -32,10 +32,20 @@ CREATE TABLE IF NOT EXISTS api_keys(
 CREATE TABLE IF NOT EXISTS agents(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, whatsapp TEXT NOT NULL, services TEXT NOT NULL, vehicle TEXT,
   capacity INTEGER, price_guide_per_day INTEGER, price_transport INTEGER,
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, price_guide_per_hour INTEGER, price_transport_per_hour INTEGER,
+  min_hours INTEGER NOT NULL DEFAULT 4, user_id INTEGER REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS agent_leads(
   id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER,
   itinerary_id TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bookings(
+  id TEXT PRIMARY KEY, itinerary_id TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
+  agent_id TEXT NOT NULL, services TEXT NOT NULL, people INTEGER NOT NULL, pickup_point TEXT NOT NULL,
+  pickup_time TEXT NOT NULL, whatsapp TEXT NOT NULL, note TEXT, status TEXT NOT NULL, reject_reason TEXT,
+  estimate TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, final_price INTEGER,
+  payment_status TEXT NOT NULL DEFAULT 'belum', paid_amount INTEGER NOT NULL DEFAULT 0, payment_note TEXT);
+CREATE TABLE IF NOT EXISTS agent_applications(
+  id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL, data TEXT NOT NULL,
+  reject_reason TEXT, agent_id TEXT, created_at TEXT NOT NULL, reviewed_at TEXT);
 """
 
 
@@ -75,6 +85,12 @@ def init():
             c.execute("ALTER TABLE itineraries ADD COLUMN agent_id TEXT")
         if "coverage" in {r[1] for r in c.execute("PRAGMA table_info(agents)")}:
             _migrate_agents_v13(c)
+        _migrate_agents_v14(c)
+        bcols = {r[1] for r in c.execute("PRAGMA table_info(bookings)")}
+        for col, typ in (("final_price", "INTEGER"), ("payment_status", "TEXT NOT NULL DEFAULT 'belum'"),
+                         ("paid_amount", "INTEGER NOT NULL DEFAULT 0"), ("payment_note", "TEXT")):
+            if col not in bcols:  # pencatatan pembayaran di luar aplikasi
+                c.execute(f"ALTER TABLE bookings ADD COLUMN {col} {typ}")
         if c.execute("SELECT COUNT(*) FROM places").fetchone()[0] == 0:
             for p in json.loads(SEED.read_text(encoding="utf-8")):
                 insert_place(c, p)
@@ -122,6 +138,20 @@ def _migrate_agents_v13(c):
     cols = [k for k in AGENT_V13 if k in old]
     c.execute(f"INSERT INTO agents({','.join(cols)}) SELECT {','.join(cols)} FROM agents_v12")
     c.execute("DROP TABLE agents_v12")
+
+
+def _migrate_agents_v14(c):
+    """v1.4: tarif per jam, minimal jam per hari, dan akun pemilik agen. Harga per hari lama dibagi 8 jam,
+    dibulatkan ke ribuan terdekat; admin bisa mengoreksinya lewat PATCH /admin/agents/{id}."""
+    cols = {r[1] for r in c.execute("PRAGMA table_info(agents)")}
+    for col, typ in (("price_guide_per_hour", "INTEGER"), ("price_transport_per_hour", "INTEGER"),
+                     ("min_hours", "INTEGER NOT NULL DEFAULT 4"), ("user_id", "INTEGER REFERENCES users(id)")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE agents ADD COLUMN {col} {typ}")
+    c.execute("UPDATE agents SET price_guide_per_hour=CAST(ROUND(price_guide_per_day/8000.0)*1000 AS INTEGER)"
+              " WHERE price_guide_per_hour IS NULL AND price_guide_per_day IS NOT NULL")
+    c.execute("UPDATE agents SET price_transport_per_hour=CAST(ROUND(price_transport/8000.0)*1000 AS INTEGER)"
+              " WHERE price_transport_per_hour IS NULL AND price_transport IS NOT NULL")
 
 
 def agent_dict(r) -> dict:

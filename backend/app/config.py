@@ -13,7 +13,7 @@ DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "")
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "60"))  # per menit, per IP atau per API key
 # Integrasi dengan layanan kelompok lain (Kisah & Kalender Budaya, Bandung Xplore) ada di folder integration/,
 # dijalankan di luar STB. Core di STB tidak memanggil API kelompok lain.
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 
 def today() -> date:
