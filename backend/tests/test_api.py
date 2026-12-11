@@ -331,9 +331,13 @@ def test_meal_from_xplore(c, monkeypatch):
     assert j2["meals"][1]["visit_min"] == 90
     # itinerary memakai salinan data, jadi tidak bergantung pada Xplore
     assert c.get(url, headers=h).json()["meals"][0]["name"] == "Pasar Cihapit"
-    # template tidak membawa stop kuliner
+    # template membawa stop kuliner terpisah dari place_ids (hari ke-, tanpa tanggal)
     c.patch(url, headers=h, json={"status": "selesai"})
-    assert c.post(url + "/share", headers=h).json()["place_ids"] == j["order"]
+    t = c.post(url + "/share", headers=h).json()
+    assert t["place_ids"] == j["order"]
+    assert t["meals"][0] == {"xplore_id": 21, "name": "Pasar Cihapit", "food_type": "Makanan berat", "day": 1,
+                             "after_place_id": first, "visit_min": 45}
+    assert c.get("/api/templates?limit=100").json()["data"][0]["meals"][0]["xplore_id"] == 21
 
 
 def test_migration_adds_meals_column(tmp_path, monkeypatch):

@@ -648,22 +648,40 @@ def share_itinerary(iid: str, user=Depends(security.current_user)):
             raise AppError(400, "NOT_FINISHED", "Hanya itinerary berstatus selesai yang bisa dibagikan.")
         existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
         if not existing:
-            plan = json.loads(row["plan"])
+            plan, params = json.loads(row["plan"]), json.loads(row["params"])
             ids = [s["place_snapshot"]["id"] for d in plan["day_plans"] for s in d["stops"]
-                   if not s["place_snapshot"].get("source")]  # stop kuliner Xplore tidak ikut ke template
-            c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at)"
-                      " VALUES(?,?,?,?,?,?,?)",
-                      (uuid.uuid4().hex[:12], iid, json.loads(row["params"])["days"], json.dumps(ids), 0, None, db.now()))
+                   if not s["place_snapshot"].get("source")]  # stop kuliner Xplore disimpan terpisah (meals)
+            meals = _template_meals(plan, params, json.loads(row["meals"] or "[]"))
+            c.execute("INSERT INTO templates(id,source_itinerary_id,days,place_ids,featured,partner_label,created_at,meals)"
+                      " VALUES(?,?,?,?,?,?,?,?)",
+                      (uuid.uuid4().hex[:12], iid, params["days"], json.dumps(ids), 0, None, db.now(), json.dumps(meals)))
             existing = c.execute("SELECT * FROM templates WHERE source_itinerary_id=?", (iid,)).fetchone()
         return _template_out(existing, db.all_places(c))
 
 
 # ================= templates =================
+def _template_meals(plan: dict, params: dict, meals: list) -> list:
+    """Tempat makan Bandung Xplore yang terjadwal di itinerary, untuk template: tanpa tanggal (diganti hari ke-),
+    tanpa data pribadi. Aplikasi menambahkannya lagi lewat POST /itineraries/{id}/meals saat template dipakai."""
+    scheduled = {s["place_snapshot"].get("meal_id") for d in plan["day_plans"] for s in d["stops"]}
+    first = Date.fromisoformat(params["start_date"])
+    out = []
+    for m in meals:
+        if m["id"] not in scheduled:
+            continue
+        p = m.get("place") or {}
+        out.append({"xplore_id": m["xplore_id"], "name": p.get("name"), "food_type": p.get("food_type"),
+                    "day": (Date.fromisoformat(m["date"]) - first).days + 1, "after_place_id": m.get("after_place_id"),
+                    "visit_min": m.get("visit_min")})
+    return out
+
+
 def _template_out(t, catalog):
     ids = json.loads(t["place_ids"])
     return {"id": t["id"], "source_itinerary_id": t["source_itinerary_id"], "days": t["days"], "place_ids": ids,
             "places": [{"id": i, "name": catalog[i]["name"] if i in catalog else None} for i in ids],
             "title": t["title"], "description": t["description"],
+            "meals": json.loads(t["meals"] or "[]") if "meals" in t.keys() else [],
             "featured": bool(t["featured"]), "partner_label": t["partner_label"],
             "sponsored": t["partner_label"] is not None, "created_at": t["created_at"]}
 

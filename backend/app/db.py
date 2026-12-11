@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS itineraries(
 CREATE TABLE IF NOT EXISTS templates(
   id TEXT PRIMARY KEY, source_itinerary_id TEXT UNIQUE, days INTEGER NOT NULL,
   place_ids TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, partner_label TEXT,
-  created_at TEXT NOT NULL, title TEXT, description TEXT);
+  created_at TEXT NOT NULL, title TEXT, description TEXT, meals TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS api_keys(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prefix TEXT NOT NULL,
   key_hash TEXT UNIQUE NOT NULL, active INTEGER NOT NULL DEFAULT 1,
@@ -78,6 +78,8 @@ def init():
         if "title" not in tcols:  # template mitra punya judul dan deskripsi sendiri
             c.execute("ALTER TABLE templates ADD COLUMN title TEXT")
             c.execute("ALTER TABLE templates ADD COLUMN description TEXT")
+        if "meals" not in {r[1] for r in c.execute("PRAGMA table_info(templates)")}:  # tempat makan Xplore di template
+            c.execute("ALTER TABLE templates ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
         icols = {r[1] for r in c.execute("PRAGMA table_info(itineraries)")}
         if "meals" not in icols:  # stop kuliner dari Xplore
             c.execute("ALTER TABLE itineraries ADD COLUMN meals TEXT NOT NULL DEFAULT '[]'")
