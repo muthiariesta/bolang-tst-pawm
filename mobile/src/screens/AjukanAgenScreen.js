@@ -53,7 +53,7 @@ function FormPengajuan({ navigation, previous }) {
       footer={<Button title="Kirim pengajuan" onPress={handleSubmit(send)} loading={sending} testID="btn-send-application" />}
     >
       <InfoNote tone="green" icon="shield-checkmark-outline">
-        {`Pengajuan menggunakan akun ${user?.email ? ` ${user.email}` : ''}. Setelah disetujui admin, kamu bisa pindah ke mode Agen tanpa membuat akun baru.`}
+        {`Pengajuan menggunakan akun${user?.email ? ` ${user.email}` : ' ini'}. Setelah disetujui admin, kamu bisa pindah ke mode Agen tanpa membuat akun baru.`}
       </InfoNote>
       {previous?.reason ? (
         <InfoNote tone="red" icon="alert-circle-outline">

@@ -52,7 +52,7 @@ test('judul Jelajahi lalu sapaan Halo, <nama> dan cara menambah tempat', async (
   await waitFor(() => expect(has('Pasar Cihapit')).toBe(true));
   expect(screen.getByText('Jelajahi')).toBeTruthy();
   expect(screen.getByText('Halo, Sari')).toBeTruthy();
-  expect(screen.getByText('Ketuk tempat untuk melihat detail dan menambahkannya ke rencana.')).toBeTruthy();
+  expect(screen.getByText('Klik tempat untuk melihat detail dan menambahkannya ke rencanamu!')).toBeTruthy();
   expect(screen.queryByText(/Bandung Raya|jarak dari posisimu|Selamat/)).toBeNull();
 });
 
@@ -105,7 +105,7 @@ test('revisi: kartu tanpa tombol +, menambah ke rencana lewat halaman Detail', a
 test('petunjuk ringkas ke Template membuka tab Template', async () => {
   renderScreen();
   await waitFor(() => expect(has('Curug Malela')).toBe(true));
-  expect(screen.getByText('Belum tahu mau ke mana?')).toBeTruthy();
+  expect(screen.getByText('Bingung mau ke mana?')).toBeTruthy();
   fireEvent.press(screen.getByTestId('template-hint'));
   expect(navigation.navigate).toHaveBeenCalledWith(ROUTES.TEMPLATE);
 });

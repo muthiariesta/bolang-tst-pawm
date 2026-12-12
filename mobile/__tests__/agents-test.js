@@ -45,21 +45,21 @@ test('formatRupiah memakai titik ribuan', () => {
   expect(formatRupiah(0)).toBe('Rp0');
 });
 
-test('toAgent memetakan tarif per jam, minimal jam, status aktif, dan label layanan', () => {
+test('toAgent memetakan tarif per jam, minimal jam, dan label layanan', () => {
   const a = toAgent({ ...mockApiAgents[0], whatsapp: '6281223456789' });
-  expect(a).toEqual(expect.objectContaining({ id: 'agt_sora', initials: 'ST', priceGuideHour: 30000, priceTransportHour: 50000, ratePerHour: 80000, minHours: 4, active: true, whatsapp: '6281223456789' }));
+  expect(a).toEqual(expect.objectContaining({ id: 'agt_sora', initials: 'ST', priceGuideHour: 30000, priceTransportHour: 50000, ratePerHour: 80000, minHours: 4, whatsapp: '6281223456789' }));
   expect(a.vehicle).toBe('Pemandu + mobil 6 kursi');
   expect(formatWhatsapp(a.whatsapp)).toBe('0812-2345-6789');
   const guide = toAgent(mockApiAgents[2]);
   expect(guide.ratePerHour).toBe(40000);
   expect(guide.vehicle).toBe('Pemandu');
   expect(toAgent({ id: 'x', name: 'Lama', services: ['pemandu'], price_guide_per_day: 240000 }).ratePerHour).toBe(30000);
-  expect(toAgent({ id: 'x', name: 'Nonaktif', services: ['pemandu'], active: false }).active).toBe(false);
+  expect(toAgent({ id: 'x', name: 'Lama', services: ['pemandu'], price_guide_per_hour: 30000, min_hours_per_day: 6 }).minHours).toBe(6); // nama field lama tetap terbaca
 });
 
 test('pengajuan agen: isian form → body API → bentuk layar', () => {
   const v = { name: ' Sora ', contact: '0812-2345-6789', services: ['pemandu'], vehicleType: 'Mobil', groupSize: '4', priceGuide: '30000', priceTransport: '50000', minHours: '4' };
-  expect(toApplicationBody(v)).toEqual({ business_name: 'Sora', whatsapp: '0812-2345-6789', services: ['pemandu'], vehicle: null, capacity: null, price_guide_per_hour: 30000, price_transport_per_hour: null, min_hours_per_day: 4 });
+  expect(toApplicationBody(v)).toEqual({ name: 'Sora', whatsapp: '0812-2345-6789', services: ['pemandu'], vehicle: null, capacity: null, price_guide_per_hour: 30000, price_transport_per_hour: null, min_hours: 4 });
   const app = toApplication({ id: 'app_1', status: 'ditolak', reason: 'Data usaha belum lengkap', business_name: 'Sora', whatsapp: '6281223456789', services: ['pemandu'], price_guide_per_hour: 30000, min_hours_per_day: 4, applicant: { name: 'Sari' } });
   expect(app).toEqual(expect.objectContaining({ name: 'Sora', status: 'ditolak', reason: 'Data usaha belum lengkap', ratePerHour: 30000 }));
   expect(agentFormValues(app)).toEqual(expect.objectContaining({ name: 'Sora', contact: '0812-2345-6789', priceGuide: '30000', minHours: '4' }));

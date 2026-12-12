@@ -251,7 +251,7 @@ test('Profil: pengajuan sedang ditinjau / ditolak tampil dengan alasannya', asyn
   const { toApplication } = jest.requireActual('../src/data/agents');
   Api.getMyAgentApplication.mockResolvedValueOnce(toApplication({ id: 'a', status: 'menunggu', business_name: 'Sora Trip Bandung', services: ['pemandu'] }));
   wrap(<ProfilScreen navigation={nav()} />);
-  await waitFor(() => expect(screen.getByText(/Pengajuan Sora Trip Bandung sedang ditinjau admin, biasanya 1 sampai 2 hari kerja/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Pengajuan Sora Trip Bandung sedang ditinjau admin, biasanya 1-2 hari kerja/)).toBeTruthy());
   expect(screen.queryByText('Punya usaha jasa wisata?')).toBeNull();
   screen.unmount();
   Api.getMyAgentApplication.mockResolvedValueOnce(toApplication({ id: 'a', status: 'ditolak', reason: 'Data usaha belum lengkap', business_name: 'Sora Trip Bandung', services: ['pemandu'] }));
@@ -278,7 +278,7 @@ test('Profil akun agen: peran Wisatawan, Agen; pilihan mode; Data usaha di mode 
 
 test('Ajukan jadi agen: tarif per jam + minimal jam, kirim POST /agent-applications (isian AgentIn)', async () => {
   wrap(<AjukanAgenScreen navigation={nav()} route={{ params: {} }} />);
-  expect(screen.getByText(/Pengajuan memakai akunmu sekarang, sari\.w@email\.com/)).toBeTruthy();
+  expect(screen.getByText(/Pengajuan menggunakan akun sari\.w@email\.com\. Setelah disetujui admin/)).toBeTruthy();
   expect(screen.queryByText(/template/i)).toBeNull();
   fireEvent.changeText(screen.getByTestId('input-business-name'), 'Sora Trip Bandung');
   fireEvent.changeText(screen.getByTestId('input-business-contact'), '0812-2345-6789');

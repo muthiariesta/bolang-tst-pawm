@@ -84,14 +84,10 @@ test('admin: sapaan admin, tab Agen berisi pengajuan baru lalu agen mitra dengan
   expect(screen.getByText('Diajukan Nadia Putri, nadia@email.com')).toBeTruthy();
   expect(screen.getByText('/ jam, minimal 4 jam per hari')).toBeTruthy();
   // agen mitra
-  expect(screen.getAllByText('· Rp80.000/jam').length).toBeGreaterThan(0);
-  expect(screen.getByText('· Rp120.000/jam')).toBeTruthy();
-  expect(screen.getAllByText('Aktif').length).toBeGreaterThan(0);
-  // filter Belum aktif
-  fireEvent.press(screen.getByTestId('chip-nonaktif'));
-  await waitFor(() => expect(screen.getByText('1 agen')).toBeTruthy());
+  expect(screen.getAllByText('· Rp80.000/jam · min. 4 jam').length).toBeGreaterThan(0);
+  expect(screen.getByText('· Rp120.000/jam · min. 5 jam')).toBeTruthy();
   expect(screen.getByText('Lembang Bersama')).toBeTruthy();
-  expect(screen.queryByText('Kawan Ciwidey Tour')).toBeNull();
+  expect(screen.getByText('Kawan Ciwidey Tour')).toBeTruthy();
   fireEvent.press(screen.getByTestId('agent-row-agt_lembang'));
   expect(navigation.navigate).toHaveBeenCalledWith(ROUTES.ADMIN_DETAIL_AGEN, { agentId: 'agt_lembang' });
 });
@@ -145,7 +141,7 @@ test('bukan admin: Detail Agen & Detail Pengajuan terkunci, isi tidak dirender',
   expect(screen.queryByTestId('btn-approve-application')).toBeNull();
 });
 
-test('admin: Detail Agen menampilkan tarif per jam, bisa dinonaktifkan dan dihapus (tanpa Edit agen)', async () => {
+test('admin: Detail Agen menampilkan tarif per jam dan hanya bisa dihapus (tanpa Edit agen)', async () => {
   mockAuth.isAdmin = true;
   wrap(<AdminDetailAgenScreen navigation={navigation} route={{ params: { agentId: 'agt_sora' } }} />);
   await waitFor(() => expect(screen.getByText('Sora Trip Bandung')).toBeTruthy());
@@ -157,12 +153,8 @@ test('admin: Detail Agen menampilkan tarif per jam, bisa dinonaktifkan dan dihap
   expect(screen.queryByTestId('btn-edit-agent')).toBeNull();
   expect(screen.queryByText('Edit agen')).toBeNull();
 
-  fireEvent.press(screen.getByTestId('btn-toggle-agent'));
-  expect(mockDialog.alert).toHaveBeenCalledWith('Nonaktifkan agen ini?', expect.any(String), expect.any(Array), { tone: 'danger' });
-  await act(() => mockDialog.alert.mock.calls[0][2].find((b) => b.style === 'destructive').onPress());
-  expect(updateAgent).toHaveBeenCalledWith('tok', 'agt_sora', { active: false });
+  expect(screen.queryByTestId('btn-toggle-agent')).toBeNull(); // admin hanya memoderasi, tidak menonaktifkan
 
-  mockDialog.alert.mockClear();
   fireEvent.press(screen.getByTestId('btn-delete-agent'));
   expect(mockDialog.alert).toHaveBeenCalledWith('Hapus agen ini?', expect.stringContaining('Sora Trip Bandung akan dihapus'), expect.any(Array), { tone: 'danger' });
   await act(() => mockDialog.alert.mock.calls[0][2].find((b) => b.style === 'destructive').onPress());
