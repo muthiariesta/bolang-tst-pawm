@@ -42,7 +42,7 @@ export const DAY_LABELS = {
 export const APP_INFO = {
   name: 'Bolang',
   service: 'Bolang API',
-  version: '1.0.0',
+  version: '1.1.0',
   team: [
     { name: 'Muthia Ariesta Anggraeni', nim: '18224045' },
     { name: 'Benedicta Sherin Chyntia Putri', nim: '18224065' },

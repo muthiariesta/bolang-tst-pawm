@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bolang",
     "slug": "bolang",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/Bolang-AppIcon.png",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "id.ac.itb.s18224065.bolang",
-      "versionCode": 1,
+      "versionCode": 2,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#176B4D",
