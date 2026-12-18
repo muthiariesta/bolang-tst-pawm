@@ -112,7 +112,7 @@ curl $BASE/health
 ### 4.1 Katalog Tempat (endpoint yang dipakai kelompok lain)
 
 ```bash
-# Semua tempat dalam satu halaman (dipakai Kisah & Kalender Budaya)
+# Semua tempat dalam satu halaman (cara yang dipakai kelompok lain)
 curl "$BASE/places?limit=100"
 
 # Dengan API key kelompok (server ke server), kuota 60/menit per key
@@ -224,10 +224,13 @@ curl -X PATCH $BASE/agent/bookings/<booking_id> -H "Authorization: Bearer $TOKEN
 
 ### 5.1 Kelompok yang memakai API Bolang
 
+Ketiga kelompok di bawah memakai Katalog Tempat Bolang. Mereka memanggilnya langsung sebagai pemakai, sedangkan layanan inti Bolang tidak memanggil balik API mereka.
+
 | Kelompok | Endpoint yang dipakai | Dipakai untuk | Catatan |
 |---|---|---|---|
-| Kisah & Kalender Budaya (k01-cici claypot; Rafi Putra Nugraha 18224079, Illona Nasywa Hannum 18224081) | `GET /api/places?limit=100` | Beranda, Detail Kisah, dan Detail Acara: tempat wisata terdekat dari kisah atau acara | Di README mereka, Bolang masih tercatat dengan nama lama "Jelajah Rute". Respons diterjemahkan oleh fungsi `keTempat()` di aplikasi mereka. Cuaca mereka ambil langsung dari Open-Meteo, bukan dari `/weather` Bolang |
-| matchabaobei (K01; Salma Az Zahra, Sherry Eunike) | Katalog Tempat (`GET /api/places`) | Data tempat wisata Bandung Raya | |
+| Kisah & Kalender Budaya (Cici Claypot; Rafi Putra Nugraha 18224079, Illona Nasywa Hannum 18224081) | `GET /api/places?limit=100` | Beranda, Detail Kisah, dan Detail Acara: tempat wisata di sekitar kisah atau acara | Di aplikasi mereka Bolang disebut "Jelajah Rute". Respons diterjemahkan oleh `keTempat()`, dan tempat dicocokkan lewat `region_code`. Cuaca mereka ambil langsung dari Open-Meteo |
+| Bandung Xplore (Bebas) | Katalog Tempat (`GET /api/places`) | Data tempat wisata Bandung Raya | Bebas juga penyedia data kuliner untuk Bolang (bagian 5.2) |
+| matchabaobei (Salma Az Zahra, Sherry Eunike) | Katalog Tempat (`GET /api/places`) | Data tempat wisata Bandung Raya | |
 
 Kesepakatan untuk pemakai Katalog Tempat:
 
@@ -308,4 +311,4 @@ Tes otomatis:
 
 ```bash
 pip install -r requirements-dev.txt && pytest
-```
+```
