@@ -17,7 +17,7 @@ Dokumen ini membahas microservice di folder `backend/` yang berjalan di STB. Gam
 
 ![Arsitektur Bolang](../docs/arsitektur.png)
 
-STB HG680P (Armbian, arm64, RAM 2 GB) hanya menjalankan container microservice. Semua trafik publik masuk lewat Cloudflare Tunnel, jadi tidak ada port yang dibuka ke internet.
+STB HG680P (Armbian, arm64, RAM 2 GB, terbaca 1,87 GB) hanya menjalankan container microservice. Semua trafik publik masuk lewat Cloudflare Tunnel, jadi tidak ada port yang dibuka ke internet.
 
 | Container | Image | Batas | Fungsi |
 |---|---|---|---|
@@ -275,7 +275,7 @@ cp .env.example .env          # isi JWT_SECRET (openssl rand -hex 32), ADMIN_*, 
 docker compose build core-service
 docker compose up -d          # gateway di port 80, core-service di jaringan internal
 curl localhost/api/health     # {"status":"ok","service":"bolang",...}
-docker stats --no-stream      # core-service sekitar 63 MiB dari batas 256 MiB, gateway sekitar 12 MiB dari 64 MiB
+docker stats --no-stream      # core-service sekitar 67 MiB dari batas 256 MiB, gateway sekitar 12 MiB dari 64 MiB
 ```
 
 Cloudflare Tunnel berjalan sebagai service di STB, bukan sebagai container:
@@ -307,8 +307,9 @@ docker save bolang-core:1.1 | gzip > core.tar.gz   # salin ke STB, lalu: docker 
 
 Backup harian SQLite: `sh scripts/backup-db.sh` (dari folder `backend`) (pasang di crontab, menyimpan 7 salinan terakhir).
 
-Tes otomatis:
+Tes otomatis (30 tes, memakai SQLite sementara dan layanan luar tiruan):
 
 ```bash
-pip install -r requirements-dev.txt && pytest
+pip install -r requirements-dev.txt
+python -m pytest -v
 ```

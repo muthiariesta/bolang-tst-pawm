@@ -8,7 +8,7 @@ Aplikasi mobile Bolang, terhubung ke backend Bolang API di STB. Fungsinya menyus
 | Tim | Muthia Ariesta Anggraeni (18224045, Backend TST) · Benedicta Sherin Chyntia Putri (18224065, Mobile PWAM) |
 | Tech stack | Expo SDK 58 · React Native · React Navigation 7 (native-stack + bottom-tabs) · Context API · react-native-webview (peta Leaflet) · Jest + React Native Testing Library |
 | Backend | `https://bertigasamatitut.stei.fun/api` (lihat [backend/README.md](../backend/README.md)) |
-| Desain | [Figma: TSTxPAWM](https://www.figma.com/design/SylhCAFnEDlnvJbvZssuuE/TSTxPAWM) (halaman HiFi: Design System, Components, layar utama, dan halaman Revisi untuk alur agen & kuliner) |
+| Desain | [Figma: TSTxPAWM](https://www.figma.com/design/SylhCAFnEDlnvJbvZssuuE/TSTxPAWM) (halaman HiFi: Design System, Components, dan section **04 · Screens — Final (kode v1.1.0)** yang sama dengan kode versi ini) |
 | Package | `id.ac.itb.s18224065.bolang` |
 | Versi | 1.1.0 |
 
@@ -66,7 +66,7 @@ mobile/
 
 ## 2. Layar & user story
 
-Setiap frame di Figma menjadi satu file di `src/screens/`. Tab bar (`FabTabBar`) punya tiga bentuk:
+Kode frame di kolom Figma mengikuti section **04 · Screens — Final (kode v1.1.0)**; beberapa frame (pop-up, lembar bawah, status) berada di dalam layar yang sama di `src/screens/`. Tab bar (`FabTabBar`) punya tiga bentuk:
 
 - **Wisatawan:** Jelajahi | Rencana | (+) | Template | Profil. Tombol + membuka Buat Itinerary dan menampilkan jumlah tempat + kuliner terpilih.
 - **Admin:** tab yang sama, tetapi tombol + menjadi "Tambah tempat".
@@ -78,38 +78,38 @@ Layar lain dibuka di atas tab lewat Stack.
 
 | Figma | Screen | User story | Endpoint |
 |---|---|---|---|
-| 01 Onboarding | `OnboardingScreen` | – | – |
-| 10 Masuk / Daftar | `AuthScreen` | Akun & peran | `POST /auth/login`, `POST /auth/register`, `GET /auth/me` |
-| 23 Jelajahi — Tempat & Kuliner | `JelajahiScreen` (tab) | US-01 cari + filter Indoor/Outdoor, chip kategori (termasuk Kuliner), banner acara budaya, carousel "Paling dekat denganmu", hati = tambah ke rencana | `GET /places`, Orkestrasi: `/context/events`, `/context/food` |
-| 18 Detail Tempat — Foto Penuh | `DetailTempatScreen` | US-01 hero foto + galeri + tombol rute; tab Ringkasan (statistik, tips, tentang, jam buka, US-05 kisah, kalender acara, template), Cuaca (7 hari), Sekitar (peta + kuliner terdekat) | `GET /places/{id}`, `GET /templates?place_id`, `GET /weather`, Orkestrasi: `/context/stories`, `/context/events`, `/context/food` |
-| Detail Kuliner (Revisi) | `DetailKulinerScreen` | Ringkasan (jam buka hari ini, jarak, harga, lama kunjungan, info sebelum datang, menu andalan, alamat, tempat wisata terdekat), Peta, tambah ke rencana | Bandung Xplore `GET /places/{id}`, `GET /places` |
-| 20 Buat Itinerary — Timeline | `BuatItineraryScreen` | US-02 Titik awal (cari / Posisi saya) / Tanggal / Durasi (hari + batas jam ≥ 3) lewat lembar bawah, chip moda, timeline tempat & kuliner terpilih, perkiraan durasi termasuk kuliner | Nominatim, lokasi perangkat, validasi lokal |
-| 14 Menyusun | `MenyusunScreen` | US-02 menyusun rencana, lalu kuliner dikirim satu per satu | `POST /itineraries`, `POST /itineraries/{id}/meals` |
-| 19 Detail Itinerary — Timeline | `DetailItineraryScreen` | kartu ringkasan foto, bagian Jasa agen; tab Itinerary (timeline semua hari, cuaca, RAIN_RISK, tidak terjadwal), Tempat, Cuaca, Peta (`InteractiveMap`); US-04 kunci & seret untuk ubah urutan, tambah tempat, segarkan jadwal, tandai selesai, US-06 bagikan, hapus | `GET`/`PATCH`/`DELETE /itineraries/{id}`, `POST /itineraries/{id}/places`, `POST /itineraries/{id}/share` |
-| 13 Usulan Pengganti | `UsulanPenggantiScreen` (modal) | US-03 RAIN_RISK: tempat ruang tertutup terdekat atau kuliner yang nyaman saat hujan | `POST /itineraries` (rencana baru dengan stop pengganti), `POST /itineraries/{id}/meals`, Orkestrasi: `/context/food` |
-| 22 Rencana Saya — Kartu Foto | `RencanaSayaScreen` (tab) | tab Semua/Draft/Selesai, kartu draft belum disusun, kartu foto rencana terdekat ("Berangkat N hari lagi"), rencana lainnya, hapus lewat ikon tempat sampah | `GET /itineraries`, `GET /itineraries/{id}`, `DELETE /itineraries/{id}` |
-| 07 Template (Revisi) | `TemplateScreen` (tab) | US-06 template dicari lewat nama tempat yang dilewati; template membawa kuliner | `GET /templates` |
-| Pilih Agen Wisata (Revisi) | `PilihAgenScreen` | daftar agen, tarif per jam + perkiraan biaya dari jam rencana, Hubungi (WhatsApp) / Pesan | `GET /agents`, `POST /agents/{id}/contact` |
-| Formulir Pesanan Agen | `PesanAgenScreen` | pilih rencana, peserta, titik jemput, catatan; status pesanan tampil di Detail Rencana | `GET /agents/{id}`, `POST /bookings`, `GET`/`PATCH /bookings` |
-| Formulir Pengajuan Agen | `AjukanAgenScreen` | ajukan jadi agen (tarif pemandu & transportasi per jam, minimal jam per hari), ajukan ulang setelah ditolak, lihat Data usaha | `POST /agent-applications`, `GET /agent-applications/me` |
-| 09 Profil (Revisi) | `ProfilScreen` (tab) | akun, status pengajuan agen, pilihan mode Wisatawan / Agen, menu admin | `GET /auth/me` |
-| – | `TentangScreen` | nama & NIM tim (latihan M5), status server, tautan Swagger | `GET /health` |
+| A1 Onboarding | `OnboardingScreen` | – | – |
+| A2–A5 Masuk, Daftar, izin lokasi | `AuthScreen` | Akun & peran | `POST /auth/login`, `POST /auth/register`, `GET /auth/me` |
+| B1–B3 Jelajahi | `JelajahiScreen` (tab) | US-01 cari + filter Indoor/Outdoor, chip kategori (termasuk Kuliner), banner acara budaya, carousel "Paling dekat denganmu", hati = tambah ke rencana | `GET /places`, Orkestrasi: `/context/events`, `/context/food` |
+| B4–B6, B9 Detail Tempat | `DetailTempatScreen` | US-01 hero foto + galeri + tombol rute; tab Ringkasan (statistik, tips, tentang, jam buka, US-05 kisah, kalender acara, template), Cuaca (7 hari), Sekitar (peta + kuliner terdekat) | `GET /places/{id}`, `GET /templates?place_id`, `GET /weather`, Orkestrasi: `/context/stories`, `/context/events`, `/context/food` |
+| B7–B8, B10 Detail Kuliner | `DetailKulinerScreen` | Ringkasan (jam buka hari ini, jarak, harga, lama kunjungan, info sebelum datang, menu andalan, alamat, tempat wisata terdekat), Peta, tambah ke rencana | Bandung Xplore `GET /places/{id}`, `GET /places` |
+| C1–C4 Buat Itinerary | `BuatItineraryScreen` | US-02 Titik awal (cari / Posisi saya) / Tanggal / Durasi (hari + batas jam ≥ 3) lewat lembar bawah, chip moda, timeline tempat & kuliner terpilih, perkiraan durasi termasuk kuliner | Nominatim, lokasi perangkat, validasi lokal |
+| C5–C6 Menyusun | `MenyusunScreen` | US-02 menyusun rencana, lalu kuliner dikirim satu per satu | `POST /itineraries`, `POST /itineraries/{id}/meals` |
+| D1–D9 Detail Rencana | `DetailItineraryScreen` | kartu ringkasan foto, bagian Jasa agen; tab Itinerary (timeline semua hari, cuaca, RAIN_RISK, tidak terjadwal), Tempat, Cuaca, Peta (`InteractiveMap`); US-04 kunci & seret untuk ubah urutan, tambah tempat, segarkan jadwal, tandai selesai, US-06 bagikan, hapus | `GET`/`PATCH`/`DELETE /itineraries/{id}`, `POST /itineraries/{id}/places`, `POST /itineraries/{id}/share` |
+| D10 Usulan pengganti | `UsulanPenggantiScreen` (modal) | US-03 RAIN_RISK: tempat ruang tertutup terdekat atau kuliner yang nyaman saat hujan | `POST /itineraries` (rencana baru dengan stop pengganti), `POST /itineraries/{id}/meals`, Orkestrasi: `/context/food` |
+| E1–E2 Rencana Saya | `RencanaSayaScreen` (tab) | tab Semua/Draft/Selesai, kartu draft belum disusun, kartu foto rencana terdekat ("Berangkat N hari lagi"), rencana lainnya, hapus lewat ikon tempat sampah | `GET /itineraries`, `GET /itineraries/{id}`, `DELETE /itineraries/{id}` |
+| E3–E4 Template | `TemplateScreen` (tab) | US-06 template dicari lewat nama tempat yang dilewati; template membawa kuliner | `GET /templates` |
+| F1 Pilih agen wisata | `PilihAgenScreen` | daftar agen, tarif per jam + perkiraan biaya dari jam rencana, Hubungi (WhatsApp) / Pesan | `GET /agents`, `POST /agents/{id}/contact` |
+| F2–F3 Formulir pesanan | `PesanAgenScreen` | pilih rencana, peserta, titik jemput, catatan; status pesanan tampil di Detail Rencana | `GET /agents/{id}`, `POST /bookings`, `GET`/`PATCH /bookings` |
+| F4 Ajukan jadi agen | `AjukanAgenScreen` | ajukan jadi agen (tarif pemandu & transportasi per jam, minimal jam per hari), ajukan ulang setelah ditolak, lihat Data usaha | `POST /agent-applications`, `GET /agent-applications/me` |
+| E5–E8, G8, H11 Profil | `ProfilScreen` (tab) | akun, status pengajuan agen, pilihan mode Wisatawan / Agen, menu admin | `GET /auth/me` |
+| E9 Bantuan & tentang | `TentangScreen` | nama & NIM tim (latihan M5), status server, tautan Swagger | `GET /health` |
 
 **Mode Agen**
 
 | Figma | Screen | Isi | Endpoint |
 |---|---|---|---|
-| Agen – Pesanan Masuk | `AgenPesananScreen` (tab) | tab Menunggu / Diterima, terima atau tolak (wajib alasan) | `GET /agent/bookings`, `PATCH /agent/bookings/{id}` |
-| Agen – Riwayat Pesanan | `AgenRiwayatScreen` (tab) | tab Selesai / Ditolak, dikelompokkan per bulan keberangkatan | `GET /agent/bookings?status=riwayat` |
-| Agen – Detail Pesanan | `AgenDetailPesananScreen` | rencana, peserta, titik jemput; WhatsApp wisatawan tampil setelah diterima; catat pembayaran; tandai selesai | `GET`/`PATCH /agent/bookings/{id}`, `PATCH /agent/bookings/{id}/payment` |
+| G1–G2 Pesanan masuk | `AgenPesananScreen` (tab) | tab Menunggu / Diterima, terima atau tolak (wajib alasan) | `GET /agent/bookings`, `PATCH /agent/bookings/{id}` |
+| G3 Riwayat | `AgenRiwayatScreen` (tab) | tab Selesai / Ditolak, dikelompokkan per bulan keberangkatan | `GET /agent/bookings?status=riwayat` |
+| G4–G7, G9 Detail pesanan | `AgenDetailPesananScreen` | rencana, peserta, titik jemput; WhatsApp wisatawan tampil setelah diterima; catat pembayaran; tandai selesai | `GET`/`PATCH /agent/bookings/{id}`, `PATCH /agent/bookings/{id}/payment` |
 
 **Admin**
 
 | Figma | Screen | Isi | Endpoint |
 |---|---|---|---|
-| 16 Admin Tambah Tempat | `AdminTambahTempatScreen` | aturan bisnis 9; juga Edit Tempat bila dibuka dengan data tempat | `POST /places`, `PATCH /places/{id}` (JWT admin) |
-| Admin – Detail Pengajuan Agen | `AdminDetailPengajuanScreen` | periksa data usaha, Setujui / Tolak (wajib alasan); dibuka dari Jelajahi tab Agen | `PATCH /admin/agent-applications/{id}` |
-| 68 Admin – Detail Agen | `AdminDetailAgenScreen` | moderasi agen: hubungi atau hapus (ditolak server bila masih ada pesanan aktif) | `DELETE /admin/agents/{id}` |
+| H7–H8, H9–H10 Tambah / Edit tempat | `AdminTambahTempatScreen` | aturan bisnis 9; juga Edit Tempat bila dibuka dengan data tempat | `POST /places`, `PATCH /places/{id}` (JWT admin) |
+| H2–H4 Detail pengajuan agen | `AdminDetailPengajuanScreen` | periksa data usaha, Setujui / Tolak (wajib alasan); dibuka dari Jelajahi tab Agen | `PATCH /admin/agent-applications/{id}` |
+| H5–H6 Detail agen | `AdminDetailAgenScreen` | moderasi agen: hubungi atau hapus (ditolak server bila masih ada pesanan aktif) | `DELETE /admin/agents/{id}` |
 
 ## 3. Komponen reusable
 
